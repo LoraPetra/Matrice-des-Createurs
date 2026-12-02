@@ -276,6 +276,8 @@
         .pos-frtravail { grid-column: 1; grid-row: 3; }
         .pos-caf { grid-column: 2; grid-row: 3; }
         .pos-docsecuvital { grid-column: 3; grid-row: 3; }
+        .pos-justine { grid-column: 2; grid-row: 2; }
+        .pos-sosimmo { grid-column: 3; grid-row: 1; }
 
         /* --- LE CURSEUR PETIT BONHOMME NÉO --- */
         #curseur-neo {
@@ -429,6 +431,16 @@
                 <video src="integration.DocSecuVital.mp4" muted playsinline webkit-playsinline class="maison-animee" id="video-docsecuvital"></video>
                 <img src="Doc.SecuVital.jpg" class="maison-animee" id="agent-docsecuvital">
             </div>
+
+            <div class="case-agent pos-justine">
+                <video src="integration.Justine.mp4" muted playsinline webkit-playsinline class="maison-animee" id="video-justine"></video>
+                <img src="Justine.jpg" class="maison-animee" id="agent-justine">
+            </div>
+            <div class="case-agent pos-sosimmo">
+                <video src="integration.Md.Sosimmo.mp4" muted playsinline webkit-playsinline class="maison-animee" id="video-sosimmo"></video>
+                <img src="Md.Sosimmo.jpg" class="maison-animee" id="agent-sosimmo">
+            </div>
+            
         </div>
         <!-- LE CURSEUR PETIT BONHOMME NÉO -->
         <img src="curseur.neo3.jpg" id="curseur-neo">
@@ -579,20 +591,24 @@
                     // 1. La vidéo 1 démarre en haut à droite
                     videoMaisonPrivee.classList.add('maison-visible');
                     videoMaisonPrivee.play();
-
-                  // APPARITION DES 6 AGENTS À GAUCHE (TEMPO 15 SECONDES PILE)
+                    
+// APPARITION DES 8 AGENTS À GAUCHE (TEMPO 15 SECONDES PILE EN 5 VAGUES)
                     const videoThierry = document.getElementById('video-thierry');
                     const agentThierry = document.getElementById('agent-thierry');
                     const videoBluepop = document.getElementById('video-bluepop');
                     const agentBluepop = document.getElementById('agent-bluepop');
+                    const videoJustine = document.getElementById('video-justine');
+                    const agentJustine = document.getElementById('agent-justine');
                     const videoFrtravail = document.getElementById('video-frtravail');
                     const agentFrtravail = document.getElementById('agent-frtravail');
                     const videoCaf = document.getElementById('video-caf');
                     const agentCaf = document.getElementById('agent-caf');
-                    const videoNadia = document.getElementById('video-nadia');
-                    const agentNadia = document.getElementById('agent-nadia');
                     const videoDoc = document.getElementById('video-docsecuvital');
                     const agentDoc = document.getElementById('agent-docsecuvital');
+                    const videoNadia = document.getElementById('video-nadia');
+                    const agentNadia = document.getElementById('agent-nadia');
+                    const videoSosimmo = document.getElementById('video-sosimmo');
+                    const agentSosimmo = document.getElementById('agent-sosimmo');
 
                     videoThierry.classList.add('maison-visible');
                     videoThierry.play();
@@ -602,6 +618,13 @@
                         agentThierry.classList.add('maison-visible');
                         videoBluepop.classList.add('maison-visible');
                         videoBluepop.play();
+                        videoJustine.classList.add('maison-visible');
+                        videoJustine.play();
+                    };
+
+                    videoJustine.onended = function() {
+                        videoJustine.classList.remove('maison-visible');
+                        agentJustine.classList.add('maison-visible');
                     };
 
                     videoBluepop.onended = function() {
@@ -616,6 +639,13 @@
                         agentFrtravail.classList.add('maison-visible');
                         videoCaf.classList.add('maison-visible');
                         videoCaf.play();
+                        videoDoc.classList.add('maison-visible');
+                        videoDoc.play();
+                    };
+
+                    videoDoc.onended = function() {
+                        videoDoc.classList.remove('maison-visible');
+                        agentDoc.classList.add('maison-visible');
                     };
 
                     videoCaf.onended = function() {
@@ -623,8 +653,8 @@
                         agentCaf.classList.add('maison-visible');
                         videoNadia.classList.add('maison-visible');
                         videoNadia.play();
-                        videoDoc.classList.add('maison-visible');
-                        videoDoc.play();
+                        videoSosimmo.classList.add('maison-visible');
+                        videoSosimmo.play();
                     };
 
                     videoNadia.onended = function() {
@@ -632,9 +662,9 @@
                         agentNadia.classList.add('maison-visible');
                     };
 
-                    videoDoc.onended = function() {
-                        videoDoc.classList.remove('maison-visible');
-                        agentDoc.classList.add('maison-visible');
+                    videoSosimmo.onended = function() {
+                        videoSosimmo.classList.remove('maison-visible');
+                        agentSosimmo.classList.add('maison-visible');
                     };
                     
    // Quand la vidéo 1 est finie : image 1 collée + vidéo 2 démarre au milieu
