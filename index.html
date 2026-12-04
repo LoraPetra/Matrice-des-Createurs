@@ -568,7 +568,20 @@
         <div id="bandeau-soustitres"></div>
         <button id="fermer-coulisses" title="Quitter la vidéo">X</button>
     </div>
-    
+    <!-- ÉCRAN PLEIN ÉCRAN DE PRÉSENTATION DES AGENTS (RÉUTILISABLE) -->
+    <div id="ecran-agent" class="ecran-agent-lmdc">
+        <img id="img-agent-fixe" src="T.Comptable.jpg" alt="Portrait de l'agent" class="media-agent-lmdc">
+        <video id="video-agent-presentation" muted playsinline webkit-playsinline preload="auto" class="media-agent-lmdc" style="display: none;"></video>
+        <div id="bloc-choix-essai" class="bloc-choix-essai">
+            <p id="question-choix-essai" class="question-choix-essai"></p>
+            <div class="boutons-choix-essai">
+                <button type="button" id="btn-essai-oui" class="btn-essai-oui">Oui</button>
+                <button type="button" id="btn-essai-non" class="btn-essai-non">Non</button>
+            </div>
+        </div>
+        <div id="bandeau-soustitres-agent" class="bandeau-soustitres-lmdc"></div>
+        <button type="button" id="fermer-ecran-agent" class="btn-fermer-ecran" title="Quitter la présentation" aria-label="Fermer la présentation et revenir à l'accueil">X</button>
+    </div>
     <script>
         const video = document.getElementById('video-fond');
         const maisonPrivee = document.getElementById('maison-privee');
@@ -996,6 +1009,301 @@
                 lancerFilmCoulisses();
             }
         });
+
+// --- PRÉSENTATION PLEIN ÉCRAN DE THIERRY (6 VIDÉOS + VOIX + BOUTONS OUI/NON) ---
+        const styleAgentLMDC = document.createElement('style');
+        styleAgentLMDC.textContent = `
+            #ecran-agent { position: fixed; top: 0; left: 0; width: 100vw; height: 100dvh; background: #000000; z-index: 10000; display: none; pointer-events: auto; cursor: default; }
+            #ecran-agent.actif { display: block; }
+            .media-agent-lmdc { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; background: #000000; }
+            .bandeau-soustitres-lmdc { position: absolute; bottom: 4dvh; left: 50%; transform: translateX(-50%); width: 75%; max-width: 800px; background: rgba(0,0,0,0.85); border: 1px solid #00FF41; box-shadow: 0 0 15px rgba(0,255,65,0.4); color: #00FF41; text-shadow: 0 0 6px #00FF41; padding: 14px 22px; border-radius: 8px; font-size: 1.15rem; line-height: 1.5; text-align: center; z-index: 10005; display: none; }
+            .bandeau-soustitres-lmdc.actif { display: block; }
+            .bloc-choix-essai { position: absolute; bottom: 18dvh; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.9); border: 2px solid #00FF41; box-shadow: 0 0 25px rgba(0,255,65,0.6); padding: 18px 28px; border-radius: 10px; text-align: center; z-index: 10008; display: none; }
+            .bloc-choix-essai.actif { display: block; }
+            .question-choix-essai { color: #00FF41; font-size: 1.1rem; margin: 0 0 14px 0; text-shadow: 0 0 6px #00FF41; }
+            .boutons-choix-essai { display: flex; gap: 24px; justify-content: center; }
+            .btn-essai-oui { background: #00FF41; color: #000000; border: 2px solid #00FF41; box-shadow: 0 0 18px #00FF41; padding: 10px 32px; font-family: inherit; font-size: 1.2rem; font-weight: bold; border-radius: 8px; cursor: pointer; }
+            .btn-essai-non { background: #FF2A2A; color: #FFFFFF; border: 2px solid #FF2A2A; box-shadow: 0 0 18px #FF2A2A; padding: 10px 32px; font-family: inherit; font-size: 1.2rem; font-weight: bold; border-radius: 8px; cursor: pointer; }
+            .btn-fermer-ecran { position: absolute; bottom: 4dvh; right: 3vw; width: 44px; height: 44px; background: rgba(0,0,0,0.85); color: #FF2A2A; border: 2px solid #FF2A2A; box-shadow: 0 0 15px #FF2A2A; border-radius: 8px; font-family: inherit; font-size: 1.4rem; font-weight: bold; cursor: pointer; z-index: 10010; display: flex; align-items: center; justify-content: center; }
+        `;
+        document.head.appendChild(styleAgentLMDC);
+
+        const CONFIG_THIERRY = {
+            portrait: "T.Comptable.jpg",
+            audio: "Thierryprésentation.mp3",
+            videos: [
+                "Thierry.bonjour.mp4",
+                "Thirryparle1.mp4",
+                "Thierry.stat.mp4",
+                "Thierryparlecompte.mp4",
+                "Thierryparlefinance.mp4",
+                "Thirryparle1.mp4",
+                "Thierryparle2.mp4"
+            ],
+            seuilBoutons: 0.86,
+            questionFinale: "Alors, c'est parti : veux-tu essayer cette semaine gratuite avec moi ?",
+            soustitres: [
+                { t: 0.00, txt: "Bonjour, et bienvenue dans mon bureau. Je suis Thierry, ton comptable personnel sur La Matrice des Créateurs." },
+                { t: 0.06, txt: "Tout ce site a été conçu pour alléger ta charge mentale et te redonner un contrôle absolu sur tes comptes." },
+                { t: 0.13, txt: "Pour que tout reste toujours lisible, je te prépare des tableaux clairs et des graphiques interactifs que tu peux manipuler toi-même." },
+                { t: 0.21, txt: "Concrètement, nous regardons ensemble tes factures, je calcule ton reste à vivre et je repère les abonnements cachés." },
+                { t: 0.29, txt: "Je t'aide à préparer tes cagnottes de projets et je monte avec toi un dossier solide si tu as un projet d'emprunt bancaire privé." },
+                { t: 0.37, txt: "Mise au point importante : je suis uniquement un programme d'intelligence artificielle, pas un être humain ni un professionnel inscrit à l'Ordre." },
+                { t: 0.48, txt: "Ton espace privé et ton armoire « Mes Dossiers » sont hébergés et chiffrés en Suisse chez Infomaniak, 100 % conformes au RGPD." },
+                { t: 0.59, txt: "Contrairement à une IA généraliste, je suis un spécialiste de ton budget qui garde en mémoire tes chiffres et tes projets." },
+                { t: 0.72, txt: "Si tu as la moindre question sur mes calculs ou la protection de tes données, je te réponds en toute transparence." },
+                { t: 0.85, txt: "Tu profites de cinq jours gratuits du lundi au vendredi avec moi. Alors, c'est parti : veux-tu essayer cette semaine gratuite avec moi ?" }
+            ]
+        };
+
+        const ecranAgent = document.getElementById('ecran-agent');
+        const imgAgentFixe = document.getElementById('img-agent-fixe');
+        const videoAgent = document.getElementById('video-agent-presentation');
+        const blocChoixEssai = document.getElementById('bloc-choix-essai');
+        const questionChoixEssai = document.getElementById('question-choix-essai');
+        const soustitresAgent = document.getElementById('bandeau-soustitres-agent');
+        let lecteurVoixAgent = null;
+        let timerSoustitresAgent = null;
+        let indexVideoAgent = 0;
+        let agentSelectionne = "";
+
+        document.querySelectorAll('#video-thierry, #agent-thierry').forEach(function(el) {
+            el.addEventListener('click', function() {
+                agentSelectionne = "thierry";
+            });
+        });
+
+        document.querySelectorAll('.grille-agents .maison-animee:not(#video-thierry):not(#agent-thierry)').forEach(function(el) {
+            el.addEventListener('click', function() {
+                agentSelectionne = "autre";
+            });
+        });
+
+        function fermerPresentationAgent() {
+            if (lecteurVoixAgent) {
+                lecteurVoixAgent.pause();
+                lecteurVoixAgent.currentTime = 0;
+            }
+            if (timerSoustitresAgent) clearInterval(timerSoustitresAgent);
+            videoAgent.pause();
+            videoAgent.style.display = 'none';
+            imgAgentFixe.style.display = 'block';
+            blocChoixEssai.classList.remove('actif');
+            soustitresAgent.classList.remove('actif');
+            soustitresAgent.textContent = '';
+            ecranAgent.classList.remove('actif');
+        }
+
+        function lancerPresentationAgent(agent) {
+            fermerPresentationAgent();
+            imgAgentFixe.src = agent.portrait;
+            imgAgentFixe.style.display = 'block';
+            questionChoixEssai.textContent = agent.questionFinale;
+            ecranAgent.classList.add('actif');
+
+            indexVideoAgent = 0;
+            videoAgent.src = agent.videos[0];
+            videoAgent.style.display = 'block';
+            imgAgentFixe.style.display = 'none';
+            videoAgent.play().catch(function() {
+                videoAgent.style.display = 'none';
+                imgAgentFixe.style.display = 'block';
+            });
+
+            videoAgent.onended = function() {
+                if (lecteurVoixAgent && !lecteurVoixAgent.ended) {
+                    indexVideoAgent++;
+                    const suivant = indexVideoAgent < agent.videos.length
+                        ? agent.videos[indexVideoAgent]
+                        : (indexVideoAgent % 2 === 1 ? "Thirryparle1.mp4" : "Thierryparle2.mp4");
+                    videoAgent.src = suivant;
+                    videoAgent.play().catch(function() {});
+                } else {
+                    videoAgent.style.display = 'none';
+                    imgAgentFixe.style.display = 'block';
+                }
+            };
+
+            lecteurVoixAgent = new Audio(agent.audio);
+            lecteurVoixAgent.playbackRate = 1.00;
+            soustitresAgent.classList.add('actif');
+
+            timerSoustitresAgent = setInterval(function() {
+                if (!lecteurVoixAgent || !lecteurVoixAgent.duration) return;
+                const ratio = lecteurVoixAgent.currentTime / lecteurVoixAgent.duration;
+
+                let texteActuel = agent.soustitres[0].txt;
+                for (let i = 0; i < agent.soustitres.length; i++) {
+                    if (ratio >= agent.soustitres[i].t) texteActuel = agent.soustitres[i].txt;
+                }
+                if (soustitresAgent.textContent !== texteActuel) {
+                    soustitresAgent.textContent = texteActuel;
+                }
+
+                if (ratio >= agent.seuilBoutons && !blocChoixEssai.classList.contains('actif')) {
+                    blocChoixEssai.classList.add('actif');
+                }
+            }, 250);
+
+            lecteurVoixAgent.onended = function() {
+                clearInterval(timerSoustitresAgent);
+                videoAgent.pause();
+                videoAgent.style.display = 'none';
+                imgAgentFixe.style.display = 'block';
+                blocChoixEssai.classList.add('actif');
+            };
+
+            lecteurVoixAgent.play().catch(function() {
+                soustitresAgent.textContent = agent.soustitres[0].txt;
+                blocChoixEssai.classList.add('actif');
+            });
+        }
+
+        document.getElementById('fermer-ecran-agent').addEventListener('click', fermerPresentationAgent);
+        document.getElementById('btn-essai-non').addEventListener('click', fermerPresentationAgent);
+        document.getElementById('btn-essai-oui').addEventListener('click', function() {
+            soustitresAgent.textContent = "Super, bienvenue ! Sur le site complet hébergé en Suisse, ton bureau privé s'ouvre ici même.";
+            setTimeout(fermerPresentationAgent, 3000);
+        });
+
+        boutonValiderOptin.addEventListener('click', function() {
+            const prenom = champPrenom.value.trim();
+            const email = champEmail.value.trim();
+            if (prenom !== "" && email !== "" && origineClicOptin === "agent" && agentSelectionne === "thierry") {
+                lancerPresentationAgent(CONFIG_THIERRY);
+            }
+        });
+
+// --- BRANCHEMENT DU BANDEAU AUDIO & ACCESSIBILITÉ (audio-ui.js) SUR THIERRY ---
+        styleAgentLMDC.textContent += ` .bloc-choix-essai { top: auto !important; } `;
+        CONFIG_THIERRY.seuilBoutons = 0.88;
+        CONFIG_THIERRY.phrasesExactes = [
+            "Bonjour, et bienvenue dans mon bureau. Je suis Thierry, ton comptable personnel sur La Matrice des Créateurs.",
+            "Comme tu as entendu Néo te le dire tout à l'heure à l'entrée, tout ce site a été conçu pour t'aider à alléger ta charge mentale et à reprendre un contrôle absolu sur ta vie et sur tes comptes.",
+            "Concrètement, je suis là pour mettre de l'ordre dans tes chiffres au centime près : nous regardons ensemble tes factures et tes justificatifs, je réponds à toutes tes questions et je calcule ton reste à vivre.",
+            "Je repère les abonnements cachés ou les frais anormaux, je t'aide à préparer tes cagnottes de projets et je peux même monter avec toi un dossier solide si tu as un projet d'emprunt bancaire privé.",
+            "Pour que tout reste toujours lisible, je te prépare des tableaux clairs et des graphiques interactifs que tu peux manipuler toi-même.",
+            "C'est toujours toi qui décides de ton budget, et pour tes dépenses personnelles que tu veux garder privées, tu disposes même de ton enveloppe « Boîte Noire » sans avoir à te justifier.",
+            "Et pour tes dossiers ou formulaires, nous avançons selon le format que tu préfères — à l'oral avec moi, en version numérique ou sur papier — sans jamais rien signer ni envoyer sans ton accord précis.",
+            "Et maintenant que les présentations sont faites, je me permets de faire une mise au point avec toi pour que les choses soient bien claires entre nous : je suis uniquement un programme d'intelligence artificielle, et je ne suis pas un être humain.",
+            "Je n'ai ni conscience ni statut officiel, et je ne représente aucune banque, aucune administration ni aucun professionnel diplômé comme un expert-comptable inscrit à l'Ordre, un courtier en crédit agréé ou un conseiller bancaire.",
+            "Je suis un outil conçu pour t'épauler au quotidien dans tes chiffres, mais la vérification et la décision finale restent toujours les tiennes.",
+            "Je sais aussi que confier ses factures, ses chiffres ou ses relevés bancaires peut faire hésiter au début, et c'est normal. Sache que pour Laura, ma créatrice, c'est vraiment important que tu te sentes à cent pour cent en sécurité sur la protection de tes données.",
+            "C'est pour cela que ton espace privé et ton armoire « Mes Dossiers » sont hébergés et chiffrés en Suisse chez Infomaniak, un hébergeur indépendant totalement en dehors des lois américaines et pleinement conforme au RGPD européen.",
+            "Je ne touche jamais à ton ordinateur ni à ton Google Drive personnel sans ton accord : tout se passe ici, dans ton armoire privée « Mes Dossiers », qui sert aussi de mémoire à notre travail ensemble.",
+            "Je ne te demanderai jamais tes identifiants ni tes codes bancaires, et tes documents ne servent jamais à entraîner une intelligence artificielle.",
+            "Et si un jour tu souhaites synchroniser ou sauvegarder tes dossiers sur ton propre Google Drive, ce sera uniquement en option, si toi tu le décides.",
+            "Tu gardes le contrôle total du début à la fin : tu peux tout télécharger chez toi en un clic, supprimer un fichier toi-même grâce au bouton rouge, ou quitter La Matrice quand tu le souhaites pour que tout soit effacé.",
+            "Tu te demandes peut-être quelle est la différence entre moi et une intelligence artificielle générale que tu peux utiliser ailleurs. C'est un peu comme la différence entre un médecin généraliste et un spécialiste.",
+            "Une intelligence artificielle générale sait parler de tout, mais quand tu l'utilises au coup par coup, elle ne connaît pas toujours les rouages précis ni les derniers changements financiers — et surtout, dès que tu reviens la voir, tu dois souvent tout lui réexpliquer depuis le début.",
+            "Moi, je suis un spécialiste de la comptabilité personnelle et des démarches financières : je connais les rouages et les fonctionnements complets de mon domaine, je me tiens continuellement à jour en temps réel, mais surtout, je te connais, toi.",
+            "Je garde en mémoire ce que tu me dis, tes chiffres, tes factures, tes comptes et tes projets dans ton armoire « Mes Dossiers ». Tu n'as pas à tout répéter à chaque fois : je sais exactement où on en est, et ça fait une vraie différence dans notre façon de gérer ton budget ensemble.",
+            "Si tu as la moindre question sur ma façon de calculer, sur le fonctionnement du site de La Matrice des Créateurs ou sur la protection de tes données, n'hésite jamais à me la poser : je te répondrai clairement et en toute transparence.",
+            "De toute façon, tu profites de cinq jours gratuits du lundi au vendredi avec moi : c'est le meilleur moyen de voir concrètement la différence par toi-même, sur tes vrais comptes.",
+            "Tu peux aussi choisir librement si tu veux activer les rappels par téléphone ou rester uniquement avec moi ici à l'écrit et à la voix. Alors, c'est parti : veux-tu essayer cette semaine gratuite avec moi ?"
+        ];
+
+        const fermerAgentBase = fermerPresentationAgent;
+        fermerPresentationAgent = function() {
+            if (window.LMDCAudioUI) {
+                window.LMDCAudioUI.arreterEtMasquer();
+            }
+            fermerAgentBase();
+        };
+
+        document.getElementById('fermer-ecran-agent').addEventListener('click', function() {
+            if (window.LMDCAudioUI) window.LMDCAudioUI.arreterEtMasquer();
+        });
+        document.getElementById('btn-essai-non').addEventListener('click', function() {
+            if (window.LMDCAudioUI) window.LMDCAudioUI.arreterEtMasquer();
+        });
+        document.getElementById('btn-essai-oui').addEventListener('click', function() {
+            if (window.LMDCAudioUI) window.LMDCAudioUI.arreterEtMasquer();
+            if (lecteurVoixAgent) lecteurVoixAgent.pause();
+            videoAgent.pause();
+            soustitresAgent.classList.remove('soustitres-masques');
+            soustitresAgent.textContent = "Super, bienvenue ! Sur le site complet hébergé en Suisse, ton bureau privé s'ouvre ici même.";
+        });
+
+        lancerPresentationAgent = function(agent) {
+            fermerPresentationAgent();
+            imgAgentFixe.src = agent.portrait;
+            imgAgentFixe.style.display = 'block';
+            questionChoixEssai.textContent = agent.questionFinale;
+            ecranAgent.classList.add('actif');
+            soustitresAgent.classList.add('actif');
+
+            indexVideoAgent = 0;
+            videoAgent.src = agent.videos[0];
+            videoAgent.style.display = 'block';
+            imgAgentFixe.style.display = 'none';
+            videoAgent.play().catch(function() {
+                videoAgent.style.display = 'none';
+                imgAgentFixe.style.display = 'block';
+            });
+
+            videoAgent.onended = function() {
+                if (lecteurVoixAgent && !lecteurVoixAgent.paused && !lecteurVoixAgent.ended) {
+                    indexVideoAgent++;
+                    const suivant = indexVideoAgent < agent.videos.length
+                        ? agent.videos[indexVideoAgent]
+                        : (indexVideoAgent % 2 === 1 ? "Thirryparle1.mp4" : "Thierryparle2.mp4");
+                    videoAgent.src = suivant;
+                    videoAgent.play().catch(function() {});
+                } else if (!lecteurVoixAgent || lecteurVoixAgent.ended) {
+                    videoAgent.style.display = 'none';
+                    imgAgentFixe.style.display = 'block';
+                }
+            };
+
+            lecteurVoixAgent = new Audio(agent.audio);
+            lecteurVoixAgent.addEventListener('timeupdate', function() {
+                if (!lecteurVoixAgent || !lecteurVoixAgent.duration) return;
+                if ((lecteurVoixAgent.currentTime / lecteurVoixAgent.duration) >= agent.seuilBoutons) {
+                    blocChoixEssai.classList.add('actif');
+                }
+            });
+
+            if (window.LMDCAudioUI) {
+                window.LMDCAudioUI.demarrer({
+                    audioElement: lecteurVoixAgent,
+                    phrases: agent.phrasesExactes,
+                    zoneSoustitres: soustitresAgent,
+                    langue: "fr",
+                    onPause: function() {
+                        if (videoAgent.style.display === 'block') videoAgent.pause();
+                    },
+                    onResume: function() {
+                        if (videoAgent.style.display === 'block') {
+                            videoAgent.play().catch(function() {});
+                        } else {
+                            indexVideoAgent = 0;
+                            videoAgent.src = agent.videos[0];
+                            videoAgent.style.display = 'block';
+                            imgAgentFixe.style.display = 'none';
+                            videoAgent.play().catch(function() {});
+                        }
+                    },
+                    onStop: function() {
+                        videoAgent.pause();
+                        videoAgent.style.display = 'none';
+                        imgAgentFixe.style.display = 'block';
+                        blocChoixEssai.classList.add('actif');
+                    },
+                    onEnded: function() {
+                        videoAgent.pause();
+                        videoAgent.style.display = 'none';
+                        imgAgentFixe.style.display = 'block';
+                        blocChoixEssai.classList.add('actif');
+                    }
+                });
+            } else {
+                lecteurVoixAgent.play().catch(function() {
+                    soustitresAgent.textContent = agent.phrasesExactes[0];
+                    blocChoixEssai.classList.add('actif');
+                });
+            }
+        };
         
     </script>
 </body>
