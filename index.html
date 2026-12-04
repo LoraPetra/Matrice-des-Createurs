@@ -557,6 +557,16 @@
         </div>
           
     </div>
+
+    <!-- ÉCRAN DU PETIT FILM DES COULISSES -->
+    <div id="ecran-coulisses">
+        <img id="img-travail-fixe" src="Mvp.travail.jpg" alt="L'équipe au travail" class="media-coulisses">
+        <video id="video-travail-1" src="Mvp.travail1.mp4" muted playsinline webkit-playsinline preload="auto" class="media-coulisses"></video>
+        <video id="video-travail-2" src="Mvp.travail2.mp4" muted playsinline webkit-playsinline preload="auto" class="media-coulisses"></video>
+        <div id="bandeau-soustitres"></div>
+        <button id="fermer-coulisses" title="Quitter la vidéo">X</button>
+    </div>
+    
     <script>
         const video = document.getElementById('video-fond');
         const maisonPrivee = document.getElementById('maison-privee');
@@ -835,7 +845,157 @@
         fermerCapture.addEventListener('click', function() {
             fenetreCapture.classList.remove('optin-visible');
         });
+// --- MOTEUR DU FILM DES COULISSES ---
+        let origineClicOptin = "maison";
+        let chronoImageDepart = null;
+        let chronoSecours = null;
 
+        const elementsTroisMaisons = document.querySelectorAll(
+            '#video-maison-privee, #maison-privee, #video-maison-publique, #maison-publique, #video-maison-pro, #maison-pro'
+        );
+        elementsTroisMaisons.forEach(function(maison) {
+            maison.addEventListener('click', function() {
+                origineClicOptin = "maison";
+            });
+        });
+
+        document.querySelectorAll('.grille-agents .maison-animee').forEach(function(agent) {
+            agent.addEventListener('click', function() {
+                origineClicOptin = "agent";
+            });
+        });
+
+        const ecranCoulisses = document.getElementById('ecran-coulisses');
+        const videoTravail1 = document.getElementById('video-travail-1');
+        const videoTravail2 = document.getElementById('video-travail-2');
+        const bandeauSoustitres = document.getElementById('bandeau-soustitres');
+        const boutonFermerCoulisses = document.getElementById('fermer-coulisses');
+        const boutonValiderOptin = document.getElementById('bouton-valider');
+        const champPrenom = document.getElementById('optin-prenom');
+        const champEmail = document.getElementById('optin-email');
+
+        const audioCoulisses = new Audio('voixNeoTravail.mp3');
+
+        const phrasesCoulisses = [
+            "Bienvenue dans les coulisses de la Matrice.",
+            "Comme tu le vois, toute notre équipe travaille d'arrache-pied pour finaliser l'ouverture complète des trois maisons.",
+            "Ici, chaque partenaire numérique est 100 % indépendant des institutions,",
+            "pensé sur le terrain pour redonner du souffle et de l'autonomie à chacun.",
+            "En attendant l'ouverture des portes de cette maison, huit membres de l'équipe t'attendent déjà sur la page d'accueil.",
+            "Je te ramène auprès d'eux.",
+            "Clique directement sur l'agent de ton choix pour démarrer ta semaine gratuite."
+        ];
+
+        const totalCaracteres = phrasesCoulisses.reduce(function(acc, p) { return acc + p.length; }, 0);
+        let cumulCaracteres = 0;
+        const paliersSoustitres = phrasesCoulisses.map(function(phrase) {
+            const debut = cumulCaracteres / totalCaracteres;
+            cumulCaracteres += phrase.length;
+            const fin = cumulCaracteres / totalCaracteres;
+            return { texte: phrase, debut: debut, fin: fin };
+        });
+
+        function afficherSoustitre(ratio) {
+            for (let i = 0; i < paliersSoustitres.length; i++) {
+                if (ratio >= paliersSoustitres[i].debut && ratio <= paliersSoustitres[i].fin) {
+                    if (bandeauSoustitres.innerText !== paliersSoustitres[i].texte) {
+                        bandeauSoustitres.innerText = paliersSoustitres[i].texte;
+                    }
+                    break;
+                }
+            }
+        }
+
+        audioCoulisses.addEventListener('timeupdate', function() {
+            if (audioCoulisses.duration && !isNaN(audioCoulisses.duration)) {
+                afficherSoustitre(audioCoulisses.currentTime / audioCoulisses.duration);
+            }
+        });
+
+        function fermerFilmCoulisses() {
+            if (chronoImageDepart) {
+                clearTimeout(chronoImageDepart);
+                chronoImageDepart = null;
+            }
+            if (chronoSecours) {
+                clearInterval(chronoSecours);
+                chronoSecours = null;
+            }
+            audioCoulisses.pause();
+            audioCoulisses.currentTime = 0;
+            videoTravail1.pause();
+            videoTravail1.currentTime = 0;
+            videoTravail1.style.display = "none";
+            videoTravail2.pause();
+            videoTravail2.currentTime = 0;
+            videoTravail2.style.display = "none";
+            bandeauSoustitres.innerText = "";
+            ecranCoulisses.style.display = "none";
+        }
+
+        function lancerFilmCoulisses() {
+            videoTravail1.style.display = "none";
+            videoTravail2.style.display = "none";
+            videoTravail1.currentTime = 0;
+            videoTravail2.currentTime = 0;
+            bandeauSoustitres.innerText = phrasesCoulisses[0];
+            ecranCoulisses.style.display = "block";
+
+            audioCoulisses.currentTime = 0;
+            audioCoulisses.play().catch(function() {
+                let debutSecours = Date.now();
+                chronoSecours = setInterval(function() {
+                    let ratio = (Date.now() - debutSecours) / 29000;
+                    if (ratio >= 1) {
+                        fermerFilmCoulisses();
+                    } else {
+                        afficherSoustitre(ratio);
+                    }
+                }, 200);
+            });
+
+            chronoImageDepart = setTimeout(function() {
+                videoTravail1.style.display = "block";
+                videoTravail1.play();
+            }, 1000);
+        }
+
+        videoTravail1.onended = function() {
+            videoTravail2.style.display = "block";
+            videoTravail2.play();
+            videoTravail1.style.display = "none";
+        };
+
+        videoTravail2.onended = function() {
+            videoTravail2.style.display = "none";
+        };
+
+        audioCoulisses.onended = function() {
+            fermerFilmCoulisses();
+        };
+
+        boutonFermerCoulisses.addEventListener('click', function() {
+            fermerFilmCoulisses();
+        });
+
+        boutonValiderOptin.addEventListener('click', function() {
+            const prenom = champPrenom.value.trim();
+            const email = champEmail.value.trim();
+
+            if (prenom === "" || email === "") {
+                champPrenom.style.borderColor = prenom === "" ? "#FF2A2A" : "#00FF41";
+                champEmail.style.borderColor = email === "" ? "#FF2A2A" : "#00FF41";
+                return;
+            }
+
+            champPrenom.style.borderColor = "#00FF41";
+            champEmail.style.borderColor = "#00FF41";
+            fenetreCapture.classList.remove('optin-visible');
+
+            if (origineClicOptin === "maison") {
+                lancerFilmCoulisses();
+            }
+        });
         
     </script>
 </body>
