@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>La Matrice des Créateurs</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="audio-ui.js"></script>
     <style>
         body {
             background-color: #000000;
@@ -813,42 +815,10 @@
             }
         });
 
-        // --- MOTEUR DU CURSEUR PETIT BONHOMME NÉO ---
-        const curseurNeo = document.getElementById('curseur-neo');
-        const zonesMaisons = document.querySelectorAll('.maison-animee');
-        
-        document.addEventListener('mousemove', function(e) {
-            curseurNeo.style.left = e.clientX + 'px';
-            curseurNeo.style.top = e.clientY + 'px';
-        });
-
-        zonesMaisons.forEach(function(element) {
-            element.addEventListener('mouseenter', function() {
-                curseurNeo.style.display = 'block';
-            });
-            element.addEventListener('mouseleave', function() {
-                curseurNeo.style.display = 'none';
-            });
-        });
-
-        // --- OUVERTURE DU FORMULAIRE AU CLIC SUR LES MAISONS ET LES AGENTS ---
-        const fenetreCapture = document.getElementById('fenetre-capture');
-        const fermerCapture = document.getElementById('fermer-capture');
-
-        zonesMaisons.forEach(function(element) {
-            element.addEventListener('click', function() {
-                fenetreCapture.classList.add('optin-visible');
-                curseurNeo.style.display = 'none';
-            });
-        });
-
-        fermerCapture.addEventListener('click', function() {
-            fenetreCapture.classList.remove('optin-visible');
-        });
-// --- MOTEUR DU FILM DES COULISSES ---
+        // --- MOTEUR DU FILM DES COULISSES (AVEC BANDEAU AUDIO & ACCESSIBILITÉ) ---
         let origineClicOptin = "maison";
         let chronoImageDepart = null;
-        let chronoSecours = null;
+        let videoCoulissesTerminees = false;
 
         const elementsTroisMaisons = document.querySelectorAll(
             '#video-maison-privee, #maison-privee, #video-maison-publique, #maison-publique, #video-maison-pro, #maison-pro'
@@ -874,6 +844,8 @@
         const champPrenom = document.getElementById('optin-prenom');
         const champEmail = document.getElementById('optin-email');
 
+        boutonFermerCoulisses.setAttribute('aria-label', 'Fermer la vidéo et revenir à l\'accueil');
+
         const audioCoulisses = new Audio('voixNeoTravail.mp3');
 
         const phrasesCoulisses = [
@@ -886,92 +858,89 @@
             "Clique directement sur l'agent de ton choix pour démarrer ta semaine gratuite."
         ];
 
-        const totalCaracteres = phrasesCoulisses.reduce(function(acc, p) { return acc + p.length; }, 0);
-        let cumulCaracteres = 0;
-        const paliersSoustitres = phrasesCoulisses.map(function(phrase) {
-            const debut = cumulCaracteres / totalCaracteres;
-            cumulCaracteres += phrase.length;
-            const fin = cumulCaracteres / totalCaracteres;
-            return { texte: phrase, debut: debut, fin: fin };
-        });
-
-        function afficherSoustitre(ratio) {
-            for (let i = 0; i < paliersSoustitres.length; i++) {
-                if (ratio >= paliersSoustitres[i].debut && ratio <= paliersSoustitres[i].fin) {
-                    if (bandeauSoustitres.innerText !== paliersSoustitres[i].texte) {
-                        bandeauSoustitres.innerText = paliersSoustitres[i].texte;
-                    }
-                    break;
-                }
-            }
-        }
-
-        audioCoulisses.addEventListener('timeupdate', function() {
-            if (audioCoulisses.duration && !isNaN(audioCoulisses.duration)) {
-                afficherSoustitre(audioCoulisses.currentTime / audioCoulisses.duration);
-            }
-        });
-
-        function fermerFilmCoulisses() {
+        function reinitialiserVideosCoulisses() {
             if (chronoImageDepart) {
                 clearTimeout(chronoImageDepart);
                 chronoImageDepart = null;
             }
-            if (chronoSecours) {
-                clearInterval(chronoSecours);
-                chronoSecours = null;
-            }
-            audioCoulisses.pause();
-            audioCoulisses.currentTime = 0;
+            videoCoulissesTerminees = false;
             videoTravail1.pause();
             videoTravail1.currentTime = 0;
             videoTravail1.style.display = "none";
             videoTravail2.pause();
             videoTravail2.currentTime = 0;
             videoTravail2.style.display = "none";
-            bandeauSoustitres.innerText = "";
+        }
+
+        function mettreEnPauseVideosCoulisses() {
+            if (chronoImageDepart) {
+                clearTimeout(chronoImageDepart);
+                chronoImageDepart = null;
+            }
+            if (videoTravail1.style.display === "block") {
+                videoTravail1.pause();
+            }
+            if (videoTravail2.style.display === "block") {
+                videoTravail2.pause();
+            }
+        }
+
+        function reprendreVideosCoulisses() {
+            if (videoTravail1.style.display === "block") {
+                videoTravail1.play().catch(function() {});
+            } else if (videoTravail2.style.display === "block") {
+                videoTravail2.play().catch(function() {});
+            } else if (!videoCoulissesTerminees && !chronoImageDepart) {
+                videoTravail1.style.display = "block";
+                videoTravail1.play().catch(function() {});
+            }
+        }
+
+        function fermerFilmCoulisses() {
+            if (window.LMDCAudioUI) {
+                window.LMDCAudioUI.arreterEtMasquer();
+            } else {
+                audioCoulisses.pause();
+                audioCoulisses.currentTime = 0;
+            }
+            reinitialiserVideosCoulisses();
+            bandeauSoustitres.textContent = "";
             ecranCoulisses.style.display = "none";
         }
 
         function lancerFilmCoulisses() {
-            videoTravail1.style.display = "none";
-            videoTravail2.style.display = "none";
-            videoTravail1.currentTime = 0;
-            videoTravail2.currentTime = 0;
-            bandeauSoustitres.innerText = phrasesCoulisses[0];
+            reinitialiserVideosCoulisses();
             ecranCoulisses.style.display = "block";
 
-            audioCoulisses.currentTime = 0;
-            audioCoulisses.play().catch(function() {
-                let debutSecours = Date.now();
-                chronoSecours = setInterval(function() {
-                    let ratio = (Date.now() - debutSecours) / 29000;
-                    if (ratio >= 1) {
-                        fermerFilmCoulisses();
-                    } else {
-                        afficherSoustitre(ratio);
-                    }
-                }, 200);
-            });
-
             chronoImageDepart = setTimeout(function() {
+                chronoImageDepart = null;
                 videoTravail1.style.display = "block";
-                videoTravail1.play();
+                videoTravail1.play().catch(function() {});
             }, 1000);
+
+            if (window.LMDCAudioUI) {
+                window.LMDCAudioUI.demarrer({
+                    audioElement: audioCoulisses,
+                    phrases: phrasesCoulisses,
+                    zoneSoustitres: bandeauSoustitres,
+                    langue: "fr",
+                    onPause: mettreEnPauseVideosCoulisses,
+                    onResume: reprendreVideosCoulisses,
+                    onStop: reinitialiserVideosCoulisses,
+                    onEnded: fermerFilmCoulisses
+                });
+            }
         }
 
         videoTravail1.onended = function() {
             videoTravail2.style.display = "block";
-            videoTravail2.play();
+            videoTravail2.play().catch(function() {});
             videoTravail1.style.display = "none";
         };
 
         videoTravail2.onended = function() {
             videoTravail2.style.display = "none";
-        };
-
-        audioCoulisses.onended = function() {
-            fermerFilmCoulisses();
+            videoCoulissesTerminees = true;
         };
 
         boutonFermerCoulisses.addEventListener('click', function() {
