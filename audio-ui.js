@@ -5,6 +5,8 @@
 
 (function () {
     const VITESSES = [1.0, 0.85, 0.75, 1.15];
+    const CODES_RTL = ["ar", "ps", "sd", "he", "ur", "fa"];
+
     let indexVitesse = 0;
     let soustitresActifs = true;
     let sonActif = true;
@@ -21,6 +23,7 @@
 
     let configActuelle = null;
     let audioCourant = null;
+    let utteranceCourante = null;
     let paliersAudio = [];
     let phrasesCourantes = [];
     let indexPhrase = 0;
@@ -28,7 +31,19 @@
     let estArrete = true;
     let modeLecture = "aucun";
     let chronoPhrase = null;
+    let chronoRelanceParole = null;
+    let ecouteurMetadonnees = null;
     let jetonSession = 0;
+
+    function obtenirCodeLangue() {
+        const brut = (configActuelle && configActuelle.langue) || document.documentElement.lang || "fr";
+        return brut.trim() || "fr";
+    }
+
+    function obtenirLangueSynthese() {
+        const code = obtenirCodeLangue();
+        return code.toLowerCase() === "fr" ? "fr-FR" : code;
+    }
 
     function annoncerAuxLecteurs(message) {
         if (!annonceurLecteurEcran) return;
@@ -99,6 +114,7 @@
         annonceurLecteurEcran = document.createElement("div");
         annonceurLecteurEcran.className = "sr-only";
         annonceurLecteurEcran.setAttribute("aria-live", "polite");
+        annonceurLecteurEcran.setAttribute("aria-atomic", "true");
 
         bandeau.appendChild(btnReculer);
         bandeau.appendChild(btnPlayPause);
@@ -121,11 +137,19 @@
 
     function appliquerVisibiliteSoustitres() {
         if (!configActuelle || !configActuelle.zoneSoustitres) return;
-        configActuelle.zoneSoustitres.setAttribute("aria-live", "polite");
+        const zone = configActuelle.zoneSoustitres;
+        const codeLangue = obtenirCodeLangue();
+        const prefixeLangue = codeLangue.split("-")[0].toLowerCase();
+
+        zone.setAttribute("aria-live", "polite");
+        zone.setAttribute("aria-atomic", "true");
+        zone.setAttribute("lang", codeLangue);
+        zone.setAttribute("dir", CODES_RTL.indexOf(prefixeLangue) !== -1 ? "rtl" : "ltr");
+
         if (soustitresActifs) {
-            configActuelle.zoneSoustitres.classList.remove("soustitres-masques");
+            zone.classList.remove("soustitres-masques");
         } else {
-            configActuelle.zoneSoustitres.classList.add("soustitres-masques");
+            zone.classList.add("soustitres-masques");
         }
     }
 
@@ -148,18 +172,101 @@
         }
     }
 
+    function positionnerTempsMp3(secondes) {
+        if (!audioCourant) return;
+        if (ecouteurMetadonnees) {
+            audioCourant.removeEventListener("loadedmetadata", ecouteurMetadonnees);
+            ecouteurMetadonnees = null;
+        }
+        if (audioCourant.readyState >= 1) {
+            try {
+                audioCourant.currentTime = secondes;
+            } catch (e) {}
+        } else if (secondes > 0) {
+            const cibleAudio = audioCourant;
+            ecouteurMetadonnees = function () {
+                ecouteurMetadonnees = null;
+                if (audioCourant !== cibleAudio) return;
+                try {
+                    cibleAudio.currentTime = secondes;
+                } catch (e) {}
+            };
+            cibleAudio.addEventListener("loadedmetadata", ecouteurMetadonnees, { once: true });
+        }
+    }
+
+    function positionnerPhraseMp3(indexCible) {
+        if (!audioCourant || !paliersAudio[indexCible]) return;
+        if (audioCourant.readyState >= 1 && audioCourant.duration && !isNaN(audioCourant.duration)) {
+            const temps = indexCible === 0
+                ? 0
+                : Math.min(audioCourant.duration, paliersAudio[indexCible].debut * audioCourant.duration + 0.02);
+            positionnerTempsMp3(temps);
+        } else if (indexCible > 0) {
+            const cibleAudio = audioCourant;
+            if (ecouteurMetadonnees) {
+                cibleAudio.removeEventListener("loadedmetadata", ecouteurMetadonnees);
+            }
+            ecouteurMetadonnees = function () {
+                ecouteurMetadonnees = null;
+                if (audioCourant !== cibleAudio || !cibleAudio.duration || isNaN(cibleAudio.duration)) return;
+                try {
+                    cibleAudio.currentTime = Math.min(
+                        cibleAudio.duration,
+                        paliersAudio[indexCible].debut * cibleAudio.duration + 0.02
+                    );
+                } catch (e) {}
+            };
+            cibleAudio.addEventListener("loadedmetadata", ecouteurMetadonnees, { once: true });
+        } else {
+            positionnerTempsMp3(0);
+        }
+    }
+
+    function detacherEcouteursMp3() {
+        if (!audioCourant) return;
+        if (ecouteurMetadonnees) {
+            audioCourant.removeEventListener("loadedmetadata", ecouteurMetadonnees);
+            ecouteurMetadonnees = null;
+        }
+        audioCourant.removeEventListener("timeupdate", surProgressionMp3);
+        audioCourant.removeEventListener("ended", surFinMp3);
+        audioCourant.removeEventListener("error", surErreurMp3);
+    }
+
+    function attacherEcouteursMp3() {
+        if (!audioCourant) return;
+        detacherEcouteursMp3();
+        audioCourant.addEventListener("timeupdate", surProgressionMp3);
+        audioCourant.addEventListener("ended", surFinMp3);
+        audioCourant.addEventListener("error", surErreurMp3);
+    }
+
+    function appliquerReglagesAudioMp3() {
+        if (!audioCourant) return;
+        if ("preservesPitch" in audioCourant) audioCourant.preservesPitch = true;
+        if ("webkitPreservesPitch" in audioCourant) audioCourant.webkitPreservesPitch = true;
+        if ("mozPreservesPitch" in audioCourant) audioCourant.mozPreservesPitch = true;
+        audioCourant.playbackRate = VITESSES[indexVitesse];
+        audioCourant.muted = !sonActif;
+    }
+
     function nettoyerFluxActif() {
         jetonSession++;
         if (chronoPhrase) {
             clearTimeout(chronoPhrase);
             chronoPhrase = null;
         }
-        if ("speechSynthesis" in window) {
+        if (chronoRelanceParole) {
+            clearTimeout(chronoRelanceParole);
+            chronoRelanceParole = null;
+        }
+        utteranceCourante = null;
+        if ("speechSynthesis" in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
             window.speechSynthesis.cancel();
         }
         if (audioCourant) {
-            audioCourant.removeEventListener("timeupdate", surProgressionMp3);
-            audioCourant.removeEventListener("ended", surFinMp3);
+            detacherEcouteursMp3();
             audioCourant.pause();
         }
     }
@@ -178,7 +285,8 @@
         if (!audioCourant || !audioCourant.duration || isNaN(audioCourant.duration)) return;
         const ratio = audioCourant.currentTime / audioCourant.duration;
         for (let i = 0; i < paliersAudio.length; i++) {
-            if (ratio >= paliersAudio[i].debut && ratio <= paliersAudio[i].fin) {
+            const dernier = i === paliersAudio.length - 1;
+            if (ratio >= paliersAudio[i].debut && (ratio < paliersAudio[i].fin || dernier)) {
                 indexPhrase = i;
                 ecrireSoustitre(paliersAudio[i].texte);
                 break;
@@ -188,6 +296,17 @@
 
     function surFinMp3() {
         terminerNaturellement();
+    }
+
+    function basculerVersSecoursPhrases() {
+        if (modeLecture !== "mp3") return;
+        detacherEcouteursMp3();
+        audioCourant = null;
+        demarrerModePhrases(indexPhrase);
+    }
+
+    function surErreurMp3() {
+        basculerVersSecoursPhrases();
     }
 
     function lirePhraseCourante() {
@@ -204,6 +323,11 @@
             clearTimeout(chronoPhrase);
             chronoPhrase = null;
         }
+        if (chronoRelanceParole) {
+            clearTimeout(chronoRelanceParole);
+            chronoRelanceParole = null;
+        }
+        utteranceCourante = null;
 
         const dureeSecours = Math.max(
             2600,
@@ -219,40 +343,59 @@
             return;
         }
 
-        window.speechSynthesis.cancel();
-        const parole = new SpeechSynthesisUtterance(texte);
-        parole.lang = (configActuelle && configActuelle.langue) || "fr-FR";
-        parole.rate = VITESSES[indexVitesse];
+        function lancerSynthese() {
+            if (monJeton !== jetonSession || enPause || estArrete) return;
 
-        let dejaAvance = false;
-        function passerSuivante() {
-            if (dejaAvance || monJeton !== jetonSession || enPause || estArrete) return;
-            dejaAvance = true;
-            if (chronoPhrase) {
-                clearTimeout(chronoPhrase);
-                chronoPhrase = null;
+            const parole = new SpeechSynthesisUtterance(texte);
+            utteranceCourante = parole;
+            parole.lang = obtenirLangueSynthese();
+            parole.rate = VITESSES[indexVitesse];
+
+            let dejaAvance = false;
+            function passerSuivante() {
+                if (dejaAvance || monJeton !== jetonSession || enPause || estArrete) return;
+                dejaAvance = true;
+                utteranceCourante = null;
+                if (chronoPhrase) {
+                    clearTimeout(chronoPhrase);
+                    chronoPhrase = null;
+                }
+                indexPhrase++;
+                lirePhraseCourante();
             }
-            indexPhrase++;
-            lirePhraseCourante();
+
+            parole.onend = passerSuivante;
+            parole.onerror = function () {
+                if (dejaAvance || monJeton !== jetonSession || enPause || estArrete) return;
+                utteranceCourante = null;
+                if (chronoPhrase) clearTimeout(chronoPhrase);
+                chronoPhrase = setTimeout(passerSuivante, dureeSecours);
+            };
+
+            chronoPhrase = setTimeout(passerSuivante, dureeSecours + 4000);
+            window.speechSynthesis.speak(parole);
         }
 
-        parole.onend = passerSuivante;
-        parole.onerror = passerSuivante;
-        chronoPhrase = setTimeout(passerSuivante, dureeSecours + 4000);
-
-        window.speechSynthesis.speak(parole);
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+            window.speechSynthesis.cancel();
+            chronoRelanceParole = setTimeout(lancerSynthese, 60);
+        } else {
+            lancerSynthese();
+        }
     }
 
-    function demarrerModePhrases() {
+    function demarrerModePhrases(indexDepart) {
         modeLecture = "phrases";
+        indexPhrase = typeof indexDepart === "number" ? indexDepart : 0;
         enPause = false;
         estArrete = false;
         mettreAJourBoutonPlayPause();
         lirePhraseCourante();
     }
 
-    function demarrerModeMp3() {
+    function demarrerModeMp3(indexDepart) {
         modeLecture = "mp3";
+        indexPhrase = typeof indexDepart === "number" ? indexDepart : 0;
         enPause = false;
         estArrete = false;
         mettreAJourBoutonPlayPause();
@@ -268,20 +411,14 @@
         });
 
         audioCourant = configActuelle.audioElement || new Audio(configActuelle.audioSrc);
-        audioCourant.playbackRate = VITESSES[indexVitesse];
-        audioCourant.muted = !sonActif;
-        audioCourant.currentTime = 0;
+        appliquerReglagesAudioMp3();
+        attacherEcouteursMp3();
+        positionnerPhraseMp3(indexPhrase);
 
-        audioCourant.addEventListener("timeupdate", surProgressionMp3);
-        audioCourant.addEventListener("ended", surFinMp3);
-
-        ecrireSoustitre(phrasesCourantes[0] || "");
+        ecrireSoustitre(phrasesCourantes[indexPhrase] || phrasesCourantes[0] || "");
 
         audioCourant.play().catch(function () {
-            audioCourant.removeEventListener("timeupdate", surProgressionMp3);
-            audioCourant.removeEventListener("ended", surFinMp3);
-            audioCourant = null;
-            demarrerModePhrases();
+            basculerVersSecoursPhrases();
         });
     }
 
@@ -289,11 +426,11 @@
         if (!configActuelle) return;
 
         if (estArrete) {
-            indexPhrase = 0;
+            const depart = indexPhrase >= phrasesCourantes.length ? 0 : indexPhrase;
             if (configActuelle.audioElement || configActuelle.audioSrc) {
-                demarrerModeMp3();
+                demarrerModeMp3(depart);
             } else {
-                demarrerModePhrases();
+                demarrerModePhrases(depart);
             }
             if (typeof configActuelle.onResume === "function") configActuelle.onResume();
             return;
@@ -306,6 +443,10 @@
                 clearTimeout(chronoPhrase);
                 chronoPhrase = null;
             }
+            if (chronoRelanceParole) {
+                clearTimeout(chronoRelanceParole);
+                chronoRelanceParole = null;
+            }
             if (modeLecture === "mp3" && audioCourant) {
                 audioCourant.pause();
             } else if ("speechSynthesis" in window) {
@@ -317,6 +458,8 @@
             enPause = false;
             mettreAJourBoutonPlayPause();
             if (modeLecture === "mp3" && audioCourant) {
+                attacherEcouteursMp3();
+                appliquerReglagesAudioMp3();
                 audioCourant.play().catch(function () {});
             } else {
                 lirePhraseCourante();
@@ -332,7 +475,7 @@
         enPause = false;
         indexPhrase = 0;
         if (audioCourant) {
-            audioCourant.currentTime = 0;
+            positionnerTempsMp3(0);
         }
         ecrireSoustitre(phrasesCourantes[0] || "");
         mettreAJourBoutonPlayPause();
@@ -341,21 +484,31 @@
 
     function reculerPhrase() {
         if (!configActuelle || phrasesCourantes.length === 0) return;
+        const etaitEnPauseOuArrete = enPause || estArrete;
 
-        if (modeLecture === "mp3" && audioCourant && audioCourant.duration) {
-            const debutActuel = paliersAudio[indexPhrase].debut * audioCourant.duration;
-            if (audioCourant.currentTime - debutActuel > 1.8) {
-                audioCourant.currentTime = debutActuel;
+        if (modeLecture === "mp3" && audioCourant) {
+            if (estArrete) {
+                indexPhrase = Math.max(0, phrasesCourantes.length - 1);
+            } else if (audioCourant.duration && !isNaN(audioCourant.duration)) {
+                const debutActuel = paliersAudio[indexPhrase].debut * audioCourant.duration;
+                if (audioCourant.currentTime - debutActuel <= 1.8) {
+                    indexPhrase = Math.max(0, indexPhrase - 1);
+                }
             } else {
                 indexPhrase = Math.max(0, indexPhrase - 1);
-                audioCourant.currentTime = paliersAudio[indexPhrase].debut * audioCourant.duration;
             }
+            attacherEcouteursMp3();
+            appliquerReglagesAudioMp3();
+            positionnerPhraseMp3(indexPhrase);
             ecrireSoustitre(paliersAudio[indexPhrase].texte);
-            if (estArrete || enPause) {
-                estArrete = false;
-                enPause = false;
-                mettreAJourBoutonPlayPause();
-                audioCourant.play().catch(function () {});
+            estArrete = false;
+            enPause = false;
+            mettreAJourBoutonPlayPause();
+            audioCourant.play().catch(function () {
+                basculerVersSecoursPhrases();
+            });
+            if (etaitEnPauseOuArrete && typeof configActuelle.onResume === "function") {
+                configActuelle.onResume();
             }
             return;
         }
@@ -365,10 +518,13 @@
         enPause = false;
         mettreAJourBoutonPlayPause();
         lirePhraseCourante();
+        if (etaitEnPauseOuArrete && typeof configActuelle.onResume === "function") {
+            configActuelle.onResume();
+        }
     }
 
     function avancerPhrase() {
-        if (!configActuelle || phrasesCourantes.length === 0) return;
+        if (!configActuelle || phrasesCourantes.length === 0 || estArrete) return;
 
         if (indexPhrase >= phrasesCourantes.length - 1) {
             terminerNaturellement();
@@ -376,13 +532,13 @@
         }
 
         indexPhrase++;
-        if (modeLecture === "mp3" && audioCourant && audioCourant.duration) {
-            audioCourant.currentTime = paliersAudio[indexPhrase].debut * audioCourant.duration;
+        if (modeLecture === "mp3" && audioCourant) {
+            positionnerPhraseMp3(indexPhrase);
             ecrireSoustitre(paliersAudio[indexPhrase].texte);
             return;
         }
 
-        if (!enPause && !estArrete) {
+        if (!enPause) {
             lirePhraseCourante();
         } else {
             ecrireSoustitre(phrasesCourantes[indexPhrase]);
@@ -398,7 +554,7 @@
         annoncerAuxLecteurs("Vitesse réglée sur " + texteVitesse);
 
         if (modeLecture === "mp3" && audioCourant) {
-            audioCourant.playbackRate = v;
+            appliquerReglagesAudioMp3();
         } else if (modeLecture === "phrases" && !enPause && !estArrete) {
             lirePhraseCourante();
         }
@@ -425,8 +581,13 @@
 
         if (modeLecture === "mp3" && audioCourant) {
             audioCourant.muted = !sonActif;
-        } else if (modeLecture === "phrases" && !enPause && !estArrete) {
-            lirePhraseCourante();
+        } else if (modeLecture === "phrases") {
+            if (!sonActif && "speechSynthesis" in window) {
+                window.speechSynthesis.cancel();
+            }
+            if (!enPause && !estArrete) {
+                lirePhraseCourante();
+            }
         }
     }
 
@@ -448,17 +609,18 @@
             appliquerVisibiliteSoustitres();
 
             if (configActuelle.audioElement || configActuelle.audioSrc) {
-                demarrerModeMp3();
+                demarrerModeMp3(0);
             } else {
-                demarrerModePhrases();
+                demarrerModePhrases(0);
             }
         },
         arreterEtMasquer: function () {
             nettoyerFluxActif();
             estArrete = true;
             enPause = false;
+            mettreAJourBoutonPlayPause();
             if (audioCourant) {
-                audioCourant.currentTime = 0;
+                positionnerTempsMp3(0);
                 audioCourant = null;
             }
             configActuelle = null;
