@@ -1271,7 +1271,67 @@
             soustitresAgent.textContent = '';
             ecranAgent.classList.remove('actif');
         }
+const baseFichierVideo = window._baseFichierVideoLMDC || (window._baseFichierVideoLMDC = fichierVideoPourIndex);
+            let fileVideosMinutees = [];
+            let preparationMinutee = false;
+            const sequencesJouees = {};
 
+            fichierVideoPourIndex = function(ag, idx) {
+                if (fileVideosMinutees.length > 0) {
+                    return fileVideosMinutees.shift();
+                }
+                return baseFichierVideo(ag, idx);
+            };
+
+            const listeSeq = agent.sequencesMinutées || agent.sequencesMinutees;
+            if (listeSeq && listeSeq.length > 0) {
+                lecteurVoixAgent.addEventListener('timeupdate', function() {
+                    if (monJeton !== jetonRelaisVideo || !lecteurVoixAgent || lecteurVoixAgent.paused) return;
+                    const tAudio = lecteurVoixAgent.currentTime;
+
+                    for (let i = 0; i < listeSeq.length; i++) {
+                        const seq = listeSeq[i];
+                        if (tAudio < seq.secondes - 2 && sequencesJouees[i]) {
+                            sequencesJouees[i] = false;
+                        }
+                        if (!sequencesJouees[i] && tAudio >= seq.secondes && tAudio < seq.secondes + 6) {
+                            if (basculeVideoEnCours || preparationMinutee) return;
+                            sequencesJouees[i] = true;
+                            preparationMinutee = true;
+                            const copieFichiers = seq.fichiers.slice();
+                            const premierMinute = copieFichiers.shift();
+                            fileVideosMinutees = copieFichiers;
+
+                            vidActif.ontimeupdate = null;
+                            vidActif.onended = null;
+                            prechargerTampon(vidSuivant, premierMinute, monJeton);
+
+                            let dejaLancee = false;
+                            function demarrerSequenceMinutee() {
+                                if (dejaLancee || monJeton !== jetonRelaisVideo) return;
+                                dejaLancee = true;
+                                preparationMinutee = false;
+                                enchaînerSansFlash(agent, monJeton);
+                            }
+
+                            vidSuivant.addEventListener('error', function() {
+                                if (dejaLancee || monJeton !== jetonRelaisVideo) return;
+                                dejaLancee = true;
+                                preparationMinutee = false;
+                                surveillerFinVideo(agent, monJeton);
+                            }, { once: true });
+
+                            if (vidSuivant.readyState >= 3) {
+                                demarrerSequenceMinutee();
+                            } else {
+                                vidSuivant.addEventListener('canplay', demarrerSequenceMinutee, { once: true });
+                                setTimeout(demarrerSequenceMinutee, 700);
+                            }
+                            break;
+                        }
+                    }
+                });
+            }
         function lancerPresentationAgent(agent) {
             fermerPresentationAgent();
             let monJeton = ++jetonRelaisVideo;
