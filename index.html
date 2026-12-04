@@ -316,7 +316,99 @@
                 display: none !important;
             }
         }
+        
+/* --- ÉCRAN PLEIN ÉCRAN : FILM DES COULISSES --- */
+        #ecran-coulisses {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            background-color: #000000;
+            z-index: 10000;
+            display: none;
+            pointer-events: auto;
+            cursor: default;
+        }
+        .media-coulisses {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background-color: #000000;
+        }
+        #video-travail-1,
+        #video-travail-2 {
+            display: none;
+        }
+        #bandeau-soustitres {
+            position: absolute;
+            bottom: 4dvh;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 75%;
+            max-width: 800px;
+            box-sizing: border-box;
+            background: rgba(0, 0, 0, 0.85);
+            border: 1px solid #00FF41;
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.4);
+            color: #00FF41;
+            text-shadow: 0 0 6px #00FF41;
+            padding: 14px 22px;
+            border-radius: 8px;
+            font-size: 1.15rem;
+            line-height: 1.5;
+            text-align: center;
+            z-index: 10005;
+        }
+        #fermer-coulisses {
+            position: absolute;
+            bottom: 4dvh;
+            right: 3vw;
+            width: 44px;
+            height: 44px;
+            background-color: rgba(0, 0, 0, 0.85);
+            color: #FF2A2A;
+            border: 2px solid #FF2A2A;
+            box-shadow: 0 0 15px #FF2A2A;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 1.4rem;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 10010;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #fermer-coulisses:hover {
+            background-color: #FF2A2A;
+            color: #000000;
+            box-shadow: 0 0 25px #FF2A2A;
+        }
+        @media (max-width: 768px) {
+            #bandeau-soustitres {
+                left: 3vw;
+                bottom: 3dvh;
+                transform: none;
+                width: calc(94vw - 55px);
+                font-size: 0.92rem;
+                padding: 10px 12px;
+            }
+            #fermer-coulisses {
+                bottom: 3dvh;
+                right: 3vw;
+                width: 40px;
+                height: 40px;
+                font-size: 1.2rem;
+            }
+        }
+        
     </style>
+
 </head>
 <body>
     <video id="video-fond" autoplay muted playsinline class="background-video">
