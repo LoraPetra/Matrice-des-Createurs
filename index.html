@@ -2,7 +2,7 @@
 <html lang="fr">
 <head> 
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>La Matrice des Créateurs</title>
     <link rel="stylesheet" href="style.css">
     <script src="audio-ui.js"></script>
@@ -15,6 +15,17 @@
             overflow: hidden;
             height: 100vh;
             width: 100vw;
+        }
+        
+        .background-video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: 0;
+            opacity: 0.75;
         }
         
         .background-video {
@@ -408,14 +419,15 @@
                 font-size: 1.2rem;
             }
         }
-        
     </style>
-
 </head>
 <body>
-    <video id="video-fond" autoplay muted playsinline class="background-video">
-        <source src="MvpLMDC1.mp4" type="video/mp4">
-    </video>
+    <div id="lmdc-coque">
+        <header id="lmdc-barre-haut" aria-label="Barre permanente de commandes"></header>
+        <main id="lmdc-scene-centrale">
+            <video id="video-fond" autoplay muted playsinline webkit-playsinline class="background-video">
+                <source src="MvpLMDC1.mp4" type="video/mp4">
+            </video>
 
     <img id="image-fond-finale" src="mvp.LMDCneo3.jpg" class="background-video" style="display: none;">
     <div class="interface">
@@ -581,6 +593,11 @@
         </div>
         <div id="bandeau-soustitres-agent" class="bandeau-soustitres-lmdc"></div>
         <button type="button" id="fermer-ecran-agent" class="btn-fermer-ecran" title="Quitter la présentation" aria-label="Fermer la présentation et revenir à l'accueil">X</button>
+   </div>
+        </main>
+        <footer id="lmdc-barre-bas" aria-live="polite">
+            <div id="lmdc-zone-soustitres"></div>
+        </footer>
     </div>
     <script>
         const video = document.getElementById('video-fond');
@@ -803,26 +820,27 @@
                         videoMaisonPro.classList.remove('maison-visible');
                         maisonPro.classList.add('maison-visible');
                     };
+        if (window.LMDCAudioUI) {
+                        window.LMDCAudioUI.demarrer({
+                            sources: ['VoixNEO.2.mp3', 'VoixNEO.3.mp3', 'VoixNEO.4.mp3'],
+                            phrases: [
+                                "Ici, dans la Matrice, nous avons plusieurs maisons :",
+                                "une maison pour notre vie privée, une maison pour notre vie publique",
+                                "et une maison pour notre vie professionnelle.",
+                                "Nous sommes toute une équipe de partenaires numériques et virtuels",
+                                "pour t'aider à alléger un maximum la surcharge de travail",
+                                "dans ta vie d'entreprise ou face aux institutions.",
+                                "Quelques personnes de mon équipe sont venues à mes côtés :",
+                                "tu peux cliquer sur eux, ils se présenteront et te parleront de leur travail.",
+                                "Pour la découverte de notre site, tu as une semaine de gratuité",
+                                "avec chacun de nous. À toi de jouer !"
+                            ],
+                            volume: 0.5,
+                            vitesseBase: 1.10,
+                            langue: selecteurLangue.value || "fr"
+                        });
+                    }
                 
-                    let audioNeo2 = new Audio('VoixNEO.2.mp3');
-                    audioNeo2.volume = 0.5;
-                    audioNeo2.playbackRate = 1.10;
-                    
-                    let audioNeo3 = new Audio('VoixNEO.3.mp3');
-                    audioNeo3.volume = 0.5;
-                    audioNeo3.playbackRate = 1.10;
-                    
-                    let audioNeo4 = new Audio('VoixNEO.4.mp3');
-                    audioNeo4.volume = 0.5;
-                    audioNeo4.playbackRate = 1.10;
-                    audioNeo2.play();
-                    audioNeo2.onended = function() {
-                        audioNeo3.play();
-                    };
-                    
-                    audioNeo3.onended = function() {
-                        audioNeo4.play();
-                    };
                 };
                 
             }
@@ -940,7 +958,7 @@
             }
         }
 
-        function fermerFilmCoulisses() {
+       function fermerFilmCoulisses() {
             if (window.LMDCAudioUI) {
                 window.LMDCAudioUI.arreterEtMasquer();
             } else {
@@ -949,23 +967,35 @@
             }
             reinitialiserVideosCoulisses();
             bandeauSoustitres.textContent = "";
+            ecranCoulisses.classList.remove('actif');
             ecranCoulisses.style.display = "none";
         }
-
         function lancerFilmCoulisses() {
+            const brut = champPrenom.value.trim();
+            const prenom = brut ? (brut.charAt(0).toUpperCase() + brut.slice(1)) : "";
+            const phrasesAvecPrenom = [
+                prenom ? ("Hello " + prenom + ", bienvenue dans les coulisses de la Matrice.") : "Hello, bienvenue dans les coulisses de la Matrice.",
+                "Comme tu le vois, toute notre équipe travaille d'arrache-pied",
+                "pour finaliser l'ouverture complète des trois maisons.",
+                "Ici, chaque partenaire numérique est 100 % indépendant des institutions,",
+                "pensé sur le terrain pour redonner du souffle et de l'autonomie à chacun.",
+                "En attendant l'ouverture des portes de cette maison,",
+                "huit membres de l'équipe t'attendent déjà sur la page d'accueil.",
+                "Je te ramène auprès d'eux : clique sur l'agent de ton choix pour démarrer ta semaine gratuite."
+            ];
             reinitialiserVideosCoulisses();
+            ecranCoulisses.classList.add('actif');
             ecranCoulisses.style.display = "block";
-
             chronoImageDepart = setTimeout(function() {
                 chronoImageDepart = null;
+                videoTravail1.muted = true;
                 videoTravail1.style.display = "block";
                 videoTravail1.play().catch(function() {});
             }, 1000);
-
             if (window.LMDCAudioUI) {
                 window.LMDCAudioUI.demarrer({
                     audioElement: audioCoulisses,
-                    phrases: phrasesCoulisses,
+                    phrases: phrasesAvecPrenom,
                     zoneSoustitres: bandeauSoustitres,
                     langue: "fr",
                     onPause: mettreEnPauseVideosCoulisses,
@@ -1013,22 +1043,7 @@
 // --- PRÉSENTATION PLEIN ÉCRAN DE THIERRY (PLEIN ÉCRAN + 2 LIGNES + DOUBLE TAMPON SANS FLASH) ---
         const styleAgentLMDC = document.createElement('style');
         styleAgentLMDC.textContent = `
-            #ecran-agent { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; background: #000000; z-index: 10000; display: none; overflow: hidden; pointer-events: auto; cursor: default; }
-            #ecran-agent.actif { display: block; }
-            #ecran-agent .media-agent-lmdc { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover !important; object-position: center 25% !important; background: transparent !important; }
-            #ecran-agent #bandeau-soustitres-agent { position: absolute; bottom: 2dvh !important; left: 50% !important; transform: translateX(-50%) !important; width: 74% !important; max-width: 820px !important; box-sizing: border-box !important; background: rgba(0,0,0,0.88) !important; border: 1px solid #00FF41 !important; box-shadow: 0 0 15px rgba(0,255,65,0.4) !important; color: #00FF41 !important; text-shadow: 0 0 6px #00FF41 !important; padding: 8px 18px !important; border-radius: 8px !important; font-size: 1.15rem !important; line-height: 1.35 !important; min-height: calc(2 * 1.15rem * 1.35 + 18px); text-align: center !important; z-index: 10005 !important; display: none; align-items: center; justify-content: center; }
-            #ecran-agent #bandeau-soustitres-agent.actif { display: flex; }
-            #ecran-agent #bloc-choix-essai { position: absolute !important; top: auto !important; bottom: 2dvh !important; left: 50% !important; transform: translateX(-50%) !important; width: 74% !important; max-width: 760px !important; box-sizing: border-box !important; background: rgba(0,0,0,0.94) !important; border: 2px solid #00FF41 !important; box-shadow: 0 0 22px rgba(0,255,65,0.6) !important; padding: 10px 20px !important; border-radius: 10px !important; text-align: center !important; z-index: 10015 !important; display: none; }
-            #ecran-agent #bloc-choix-essai.actif { display: block !important; }
-            #ecran-agent .question-choix-essai { color: #00FF41 !important; font-size: 1.08rem !important; line-height: 1.35 !important; margin: 0 0 10px 0 !important; text-shadow: 0 0 6px #00FF41 !important; }
-            #ecran-agent .boutons-choix-essai { display: flex !important; gap: 20px !important; justify-content: center !important; }
-            #ecran-agent .btn-essai-oui { background: #00FF41 !important; color: #000000 !important; border: 2px solid #00FF41 !important; box-shadow: 0 0 16px #00FF41 !important; min-height: 42px !important; padding: 7px 28px !important; font-family: inherit !important; font-size: 1.1rem !important; font-weight: bold !important; border-radius: 8px !important; cursor: pointer !important; }
-            #ecran-agent .btn-essai-non { background: #FF2A2A !important; color: #FFFFFF !important; border: 2px solid #FF2A2A !important; box-shadow: 0 0 16px #FF2A2A !important; min-height: 42px !important; padding: 7px 28px !important; font-family: inherit !important; font-size: 1.1rem !important; font-weight: bold !important; border-radius: 8px !important; cursor: pointer !important; }
-            #ecran-agent .btn-fermer-ecran { position: absolute !important; bottom: 2dvh !important; right: 3vw !important; width: 44px !important; height: 44px !important; background: rgba(0,0,0,0.88) !important; color: #FF2A2A !important; border: 2px solid #FF2A2A !important; box-shadow: 0 0 15px #FF2A2A !important; border-radius: 8px !important; font-family: inherit !important; font-size: 1.4rem !important; font-weight: bold !important; cursor: pointer !important; z-index: 10020 !important; display: flex !important; align-items: center !important; justify-content: center !important; }
-            @media (max-width: 768px) {
-                #ecran-agent #bandeau-soustitres-agent,
-                #ecran-agent #bloc-choix-essai { left: 3vw !important; transform: none !important; width: calc(94vw - 56px) !important; font-size: 0.96rem !important; padding: 8px 12px !important; }
-            }
+            ... (toutes les lignes #ecran-agent au milieu) ...
         `;
         document.head.appendChild(styleAgentLMDC);
 
@@ -1258,7 +1273,13 @@
                 basculeVideoEnCours = false;
             });
         }
-
+afficherChoixFinal = function() {
+            soustitresAgent.classList.remove('actif');
+            if (window.LMDCAudioUI && window.LMDCAudioUI.suspendreSoustitres) {
+                window.LMDCAudioUI.suspendreSoustitres(true);
+            }
+            blocChoixEssai.classList.add('actif');
+        };
         function fermerPresentationAgent() {
             if (window.LMDCAudioUI) window.LMDCAudioUI.arreterEtMasquer();
             if (lecteurVoixAgent) {
@@ -1271,11 +1292,43 @@
             soustitresAgent.textContent = '';
             ecranAgent.classList.remove('actif');
         }
-const baseFichierVideo = window._baseFichierVideoLMDC || (window._baseFichierVideoLMDC = fichierVideoPourIndex);
+        function lancerPresentationAgent(agent) {
+            fermerPresentationAgent();
+            const brut = champPrenom.value.trim();
+            const prenom = brut ? (brut.charAt(0).toUpperCase() + brut.slice(1)) : "";
+            const phrasesAdaptees = (agent.phrasesExactes || []).map(function(phrase, idx) {
+                let p = phrase.replace(/\{prenom\}|prénom|prenom/gi, prenom);
+                if (idx === 0 && prenom && p.indexOf(prenom) === -1) {
+                    p = p.replace(/^Bonjour\s*,?/i, "Bonjour " + prenom + ",");
+                }
+                if (idx === agent.phrasesExactes.length - 1 && prenom && p.indexOf(prenom) === -1) {
+                    p = p.replace(/^Alors\s*,?/i, "Alors " + prenom + ",");
+                }
+                return p.replace(/\s+([,.;!?])/g, "$1").replace(/\s{2,}/g, " ").trim();
+            });
+            let qFinale = (agent.questionFinale || "").replace(/\{prenom\}|prénom|prenom/gi, prenom);
+            if (prenom && qFinale.indexOf(prenom) === -1) {
+                qFinale = qFinale.replace(/^Alors\s*,?/i, "Alors " + prenom + ",");
+            }
+            qFinale = qFinale.replace(/\s+([,.;!?])/g, "$1").replace(/\s{2,}/g, " ").trim();
+
+            let monJeton = ++jetonRelaisVideo;
+            imgAgentFixe.src = agent.portrait;
+            imgAgentFixe.style.display = 'block';
+            imgAgentFixe.style.opacity = '1';
+            questionChoixEssai.textContent = qFinale;
+            ecranAgent.classList.add('actif');
+            soustitresAgent.classList.add('actif');
+            indexVideoAgent = 0;
+            basculeVideoEnCours = false;
+            relaisVideoEnPause = false;
+            vidActif = videoAgent;
+            vidSuivant = videoAgentTampon;
+
+            const baseFichierVideo = window._baseFichierVideoLMDC || (window._baseFichierVideoLMDC = fichierVideoPourIndex);
             let fileVideosMinutees = [];
             let preparationMinutee = false;
             const sequencesJouees = {};
-
             fichierVideoPourIndex = function(ag, idx) {
                 if (fileVideosMinutees.length > 0) {
                     return fileVideosMinutees.shift();
@@ -1283,72 +1336,8 @@ const baseFichierVideo = window._baseFichierVideoLMDC || (window._baseFichierVid
                 return baseFichierVideo(ag, idx);
             };
 
-            const listeSeq = agent.sequencesMinutées || agent.sequencesMinutees;
-            if (listeSeq && listeSeq.length > 0) {
-                lecteurVoixAgent.addEventListener('timeupdate', function() {
-                    if (monJeton !== jetonRelaisVideo || !lecteurVoixAgent || lecteurVoixAgent.paused) return;
-                    const tAudio = lecteurVoixAgent.currentTime;
-
-                    for (let i = 0; i < listeSeq.length; i++) {
-                        const seq = listeSeq[i];
-                        if (tAudio < seq.secondes - 2 && sequencesJouees[i]) {
-                            sequencesJouees[i] = false;
-                        }
-                        if (!sequencesJouees[i] && tAudio >= seq.secondes && tAudio < seq.secondes + 6) {
-                            if (basculeVideoEnCours || preparationMinutee) return;
-                            sequencesJouees[i] = true;
-                            preparationMinutee = true;
-                            const copieFichiers = seq.fichiers.slice();
-                            const premierMinute = copieFichiers.shift();
-                            fileVideosMinutees = copieFichiers;
-
-                            vidActif.ontimeupdate = null;
-                            vidActif.onended = null;
-                            prechargerTampon(vidSuivant, premierMinute, monJeton);
-
-                            let dejaLancee = false;
-                            function demarrerSequenceMinutee() {
-                                if (dejaLancee || monJeton !== jetonRelaisVideo) return;
-                                dejaLancee = true;
-                                preparationMinutee = false;
-                                enchaînerSansFlash(agent, monJeton);
-                            }
-
-                            vidSuivant.addEventListener('error', function() {
-                                if (dejaLancee || monJeton !== jetonRelaisVideo) return;
-                                dejaLancee = true;
-                                preparationMinutee = false;
-                                surveillerFinVideo(agent, monJeton);
-                            }, { once: true });
-
-                            if (vidSuivant.readyState >= 3) {
-                                demarrerSequenceMinutee();
-                            } else {
-                                vidSuivant.addEventListener('canplay', demarrerSequenceMinutee, { once: true });
-                                setTimeout(demarrerSequenceMinutee, 700);
-                            }
-                            break;
-                        }
-                    }
-                });
-            }
-        function lancerPresentationAgent(agent) {
-            fermerPresentationAgent();
-            let monJeton = ++jetonRelaisVideo;
-            imgAgentFixe.src = agent.portrait;
-            imgAgentFixe.style.display = 'block';
-            imgAgentFixe.style.opacity = '1';
-            questionChoixEssai.textContent = agent.questionFinale;
-            ecranAgent.classList.add('actif');
-            soustitresAgent.classList.add('actif');
-
-            indexVideoAgent = 0;
-            basculeVideoEnCours = false;
-            relaisVideoEnPause = false;
-            vidActif = videoAgent;
-            vidSuivant = videoAgentTampon;
-
             const premier = fichierVideoPourIndex(agent, 0);
+            vidActif.muted = true;
             vidActif.style.transition = 'opacity 0.14s linear';
             vidActif.style.display = 'block';
             vidActif.style.opacity = '0';
@@ -1360,10 +1349,8 @@ const baseFichierVideo = window._baseFichierVideoLMDC || (window._baseFichierVid
             } else {
                 try { vidActif.currentTime = 0; } catch (e) {}
             }
-
             prechargerTampon(vidSuivant, fichierVideoPourIndex(agent, 1), monJeton);
             surveillerFinVideo(agent, monJeton);
-
             vidActif.play().then(function() {
                 attendrePremiereImage(vidActif, monJeton, function() {
                     vidActif.style.opacity = '1';
@@ -1381,26 +1368,17 @@ const baseFichierVideo = window._baseFichierVideoLMDC || (window._baseFichierVid
                 } else if (restant > 4 && blocChoixEssai.classList.contains('actif')) {
                     blocChoixEssai.classList.remove('actif');
                     soustitresAgent.classList.add('actif');
+                    if (window.LMDCAudioUI && window.LMDCAudioUI.suspendreSoustitres) {
+                        window.LMDCAudioUI.suspendreSoustitres(false);
+                    }
                 }
             });
-const baseFichierVideo = window._baseFichierVideoLMDC || (window._baseFichierVideoLMDC = fichierVideoPourIndex);
-            let fileVideosMinutees = [];
-            let preparationMinutee = false;
-            const sequencesJouees = {};
-
-            fichierVideoPourIndex = function(ag, idx) {
-                if (fileVideosMinutees.length > 0) {
-                    return fileVideosMinutees.shift();
-                }
-                return baseFichierVideo(ag, idx);
-            };
 
             const listeSeq = agent.sequencesMinutées || agent.sequencesMinutees;
             if (listeSeq && listeSeq.length > 0) {
                 lecteurVoixAgent.addEventListener('timeupdate', function() {
                     if (monJeton !== jetonRelaisVideo || !lecteurVoixAgent || lecteurVoixAgent.paused) return;
                     const tAudio = lecteurVoixAgent.currentTime;
-
                     for (let i = 0; i < listeSeq.length; i++) {
                         const seq = listeSeq[i];
                         if (tAudio < seq.secondes - 2 && sequencesJouees[i]) {
@@ -1413,11 +1391,9 @@ const baseFichierVideo = window._baseFichierVideoLMDC || (window._baseFichierVid
                             const copieFichiers = seq.fichiers.slice();
                             const premierMinute = copieFichiers.shift();
                             fileVideosMinutees = copieFichiers;
-
                             vidActif.ontimeupdate = null;
                             vidActif.onended = null;
                             prechargerTampon(vidSuivant, premierMinute, monJeton);
-
                             let dejaLancee = false;
                             function demarrerSequenceMinutee() {
                                 if (dejaLancee || monJeton !== jetonRelaisVideo) return;
@@ -1425,14 +1401,12 @@ const baseFichierVideo = window._baseFichierVideoLMDC || (window._baseFichierVid
                                 preparationMinutee = false;
                                 enchaînerSansFlash(agent, monJeton);
                             }
-
                             vidSuivant.addEventListener('error', function() {
                                 if (dejaLancee || monJeton !== jetonRelaisVideo) return;
                                 dejaLancee = true;
                                 preparationMinutee = false;
                                 surveillerFinVideo(agent, monJeton);
                             }, { once: true });
-
                             if (vidSuivant.readyState >= 3) {
                                 demarrerSequenceMinutee();
                             } else {
@@ -1444,10 +1418,11 @@ const baseFichierVideo = window._baseFichierVideoLMDC || (window._baseFichierVid
                     }
                 });
             }
+
             if (window.LMDCAudioUI) {
                 window.LMDCAudioUI.demarrer({
                     audioElement: lecteurVoixAgent,
-                    phrases: agent.phrasesExactes,
+                    phrases: phrasesAdaptees,
                     zoneSoustitres: soustitresAgent,
                     langue: "fr",
                     onPause: function() {
@@ -1457,6 +1432,10 @@ const baseFichierVideo = window._baseFichierVideoLMDC || (window._baseFichierVid
                     },
                     onResume: function() {
                         relaisVideoEnPause = false;
+                        blocChoixEssai.classList.remove('actif');
+                        if (window.LMDCAudioUI.suspendreSoustitres) {
+                            window.LMDCAudioUI.suspendreSoustitres(false);
+                        }
                         if (vidActif.style.display === 'block') {
                             vidActif.play().catch(function() {});
                         } else {
@@ -1483,33 +1462,45 @@ const baseFichierVideo = window._baseFichierVideoLMDC || (window._baseFichierVid
                 });
             } else {
                 lecteurVoixAgent.play().catch(function() {
-                    soustitresAgent.textContent = agent.phrasesExactes[0];
+                    soustitresAgent.textContent = phrasesAdaptees[0];
                     afficherChoixFinal();
                 });
             }
         }
-
         document.getElementById('fermer-ecran-agent').addEventListener('click', fermerPresentationAgent);
         document.getElementById('btn-essai-non').addEventListener('click', fermerPresentationAgent);
         document.getElementById('btn-essai-oui').addEventListener('click', function() {
-            if (window.LMDCAudioUI) window.LMDCAudioUI.arreterEtMasquer();
+            const brut = champPrenom.value.trim();
+            const prenom = brut ? (brut.charAt(0).toUpperCase() + brut.slice(1)) : "";
+            const msg = "Super" + (prenom ? " " + prenom : "") + ", bienvenue ! Sur le site complet hébergé en Suisse, ton bureau privé s'ouvre ici même.";
             if (lecteurVoixAgent) lecteurVoixAgent.pause();
             arreterVideosVersPortrait();
             blocChoixEssai.classList.remove('actif');
-            soustitresAgent.classList.remove('soustitres-masques');
-            soustitresAgent.classList.add('actif');
-            soustitresAgent.textContent = "Super, bienvenue ! Sur le site complet hébergé en Suisse, ton bureau privé s'ouvre ici même.";
-            setTimeout(fermerPresentationAgent, 3000);
+            if (window.LMDCAudioUI && window.LMDCAudioUI.afficherMessageCourt) {
+                window.LMDCAudioUI.afficherMessageCourt(msg, 3000);
+            } else {
+                if (window.LMDCAudioUI) window.LMDCAudioUI.arreterEtMasquer();
+                soustitresAgent.textContent = msg;
+            }
+            setTimeout(fermerPresentationAgent, 3100);
         });
-
         boutonValiderOptin.addEventListener('click', function() {
             const prenom = champPrenom.value.trim();
             const email = champEmail.value.trim();
-            if (prenom !== "" && email !== "" && origineClicOptin === "agent" && agentSelectionne === "thierry") {
-                lancerPresentationAgent(CONFIG_THIERRY);
+            if (prenom !== "" && email !== "" && origineClicOptin === "agent") {
+                champPrenom.blur();
+                champEmail.blur();
+                if (agentSelectionne === "thierry") {
+                    lancerPresentationAgent(CONFIG_THIERRY);
+                } else if (window.LMDCAudioUI && window.LMDCAudioUI.afficherMessageCourt) {
+                    const prenomMaj = prenom.charAt(0).toUpperCase() + prenom.slice(1);
+                    window.LMDCAudioUI.afficherMessageCourt("Hello " + prenomMaj + " ! La présentation de cet agent arrive bientôt. Clique sur Thierry en haut à gauche !", 4000);
+                }
             }
         });
-        
     </script>
 </body>
 </html>
+       
+
+        
