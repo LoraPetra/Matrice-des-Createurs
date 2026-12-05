@@ -1,1 +1,376 @@
-OSRRTHCGCFJ
+/* ==========================================================================
+   LA MATRICE DES CRÉATEURS — DESIGN SYSTEM & COQUE UNIVERSELLE (DÉFINITIF)
+   Architecture 3 étages : Bande haute fixe + Scène centrale + Bande basse adaptative
+   ========================================================================== */
+
+:root {
+    --lmdc-vert: #00FF41;
+    --lmdc-rouge: #FF2A2A;
+    --lmdc-noir: #000000;
+    --hauteur-barre-haut: 58px; /* ~1,6 cm sur ordinateur */
+    --hauteur-barre-bas: 78px;  /* ~2,1 cm sur ordinateur (2 lignes) */
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    background-color: var(--lmdc-noir);
+    color: var(--lmdc-vert);
+    font-family: 'Courier New', Courier, monospace;
+    overflow: hidden;
+}
+
+/* --- 1. COQUE PRINCIPALE EN 3 BANDES (APP SHELL FLEXBOX) --- */
+#lmdc-coque {
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    background-color: var(--lmdc-noir);
+    overflow: hidden;
+}
+
+/* BANDE NOIRE DU HAUT : PERMANENTE (BOUTONS CLIQUABLES À GAUCHE) */
+#lmdc-barre-haut {
+    flex: 0 0 var(--hauteur-barre-haut);
+    width: 100%;
+    height: var(--hauteur-barre-haut);
+    background-color: var(--lmdc-noir);
+    border-bottom: 1px solid rgba(0, 255, 65, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 0 14px;
+    box-sizing: border-box;
+    z-index: 20000;
+    position: relative;
+}
+
+/* SCÈNE CENTRALE ÉLASTIQUE (S'AGRANDIT QUAND LES SOUS-TITRES S'ENLÈVENT) */
+#lmdc-scene-centrale {
+    flex: 1 1 auto;
+    position: relative;
+    width: 100%;
+    min-height: 0;
+    background-color: var(--lmdc-noir);
+    overflow: hidden;
+    container-type: size;
+}
+
+/* BANDE NOIRE DU BAS : ADAPTATIVE (OUVERTE SI SOUS-TITRES, 0 CM SI MASQUÉS) */
+#lmdc-barre-bas {
+    flex: 0 0 auto;
+    width: 100%;
+    height: 0;
+    min-height: 0;
+    padding: 0 22px;
+    background-color: var(--lmdc-noir);
+    border-top: 0 solid rgba(0, 255, 65, 0.45);
+    box-sizing: border-box;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 20000;
+    position: relative;
+    transition: min-height 0.22s ease, padding 0.22s ease;
+}
+
+#lmdc-barre-bas.ouverte {
+    height: auto;
+    min-height: var(--hauteur-barre-bas);
+    padding: 10px 24px;
+    border-top: 1px solid rgba(0, 255, 65, 0.45);
+    box-shadow: 0 -4px 18px rgba(0, 255, 65, 0.18);
+}
+
+#lmdc-zone-soustitres {
+    width: 100%;
+    max-width: 960px;
+    color: var(--lmdc-vert);
+    text-shadow: 0 0 6px var(--lmdc-vert);
+    font-size: 1.12rem;
+    line-height: 1.38;
+    text-align: center;
+    margin: 0 auto;
+}
+
+/* --- 2. BARRE DE CONTRÔLE AUDIO & ACCESSIBILITÉ (EN HAUT À GAUCHE) --- */
+#lmdc-bandeau-audio {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    max-width: 100%;
+    pointer-events: auto;
+}
+
+#lmdc-bandeau-audio::-webkit-scrollbar {
+    display: none;
+}
+
+#lmdc-bandeau-audio.lmdc-bandeau-visible {
+    display: flex;
+}
+
+.lmdc-btn-audio {
+    min-width: 40px;
+    min-height: 38px;
+    padding: 6px 11px;
+    background-color: var(--lmdc-noir);
+    color: var(--lmdc-vert);
+    border: 1.5px solid var(--lmdc-vert);
+    border-radius: 6px;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 0.88rem;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(0, 255, 65, 0.3);
+    transition: background-color 0.2s, color 0.2s, box-shadow 0.2s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.lmdc-btn-audio:hover,
+.lmdc-btn-audio:focus-visible {
+    background-color: var(--lmdc-vert);
+    color: var(--lmdc-noir);
+    box-shadow: 0 0 14px var(--lmdc-vert);
+    outline: 2px solid #FFFFFF;
+    outline-offset: 2px;
+}
+
+.lmdc-btn-audio[aria-pressed="false"].lmdc-btn-inactif {
+    opacity: 0.55;
+    border-style: dashed;
+}
+
+.lmdc-btn-stop {
+    border-color: var(--lmdc-rouge);
+    color: var(--lmdc-rouge);
+    box-shadow: 0 0 8px rgba(255, 42, 42, 0.3);
+}
+
+.lmdc-btn-stop:hover,
+.lmdc-btn-stop:focus-visible {
+    background-color: var(--lmdc-rouge);
+    color: #FFFFFF;
+    box-shadow: 0 0 14px var(--lmdc-rouge);
+}
+
+/* --- 3. ÉCRANS DE FILMS UNIVERSELS (COULISSES, AGENTS & FUTURE API LMDC) --- */
+#ecran-coulisses,
+#ecran-agent,
+.lmdc-ecran-film {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background-color: var(--lmdc-noir);
+    z-index: 10000;
+    display: none;
+    overflow: hidden;
+    pointer-events: auto;
+    cursor: default;
+}
+
+#ecran-coulisses.actif,
+#ecran-agent.actif,
+.lmdc-ecran-film.actif {
+    display: block;
+}
+
+/* CADRAGE INTÉGRAL SANS COUPURE (CHAPEAU, BUSTE ET ÉQUIPE PRÉSERVÉS) */
+.media-coulisses,
+.media-agent-lmdc,
+.lmdc-media-universel {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center center;
+    background-color: var(--lmdc-noir);
+}
+
+/* BOUTON ROUGE X POUR QUITTER UN FILM */
+#fermer-coulisses,
+.btn-fermer-ecran {
+    position: absolute;
+    bottom: 14px;
+    right: 16px;
+    width: 44px;
+    height: 44px;
+    background-color: rgba(0, 0, 0, 0.88);
+    color: var(--lmdc-rouge);
+    border: 2px solid var(--lmdc-rouge);
+    box-shadow: 0 0 15px var(--lmdc-rouge);
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 1.35rem;
+    font-weight: bold;
+    cursor: pointer;
+    z-index: 10025;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+#fermer-coulisses:hover,
+.btn-fermer-ecran:hover {
+    background-color: var(--lmdc-rouge);
+    color: var(--lmdc-noir);
+    box-shadow: 0 0 24px var(--lmdc-rouge);
+}
+
+/* ENCADRÉ FINAL DE CHOIX OUI / NON (AGENTS) */
+#bloc-choix-essai {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 78%;
+    max-width: 760px;
+    box-sizing: border-box;
+    background: rgba(0, 0, 0, 0.94);
+    border: 2px solid var(--lmdc-vert);
+    box-shadow: 0 0 22px rgba(0, 255, 65, 0.55);
+    padding: 12px 20px;
+    border-radius: 10px;
+    text-align: center;
+    z-index: 10020;
+    display: none;
+}
+
+#bloc-choix-essai.actif {
+    display: block;
+}
+
+.question-choix-essai {
+    color: var(--lmdc-vert);
+    font-size: 1.06rem;
+    line-height: 1.35;
+    margin: 0 0 10px 0;
+    text-shadow: 0 0 6px var(--lmdc-vert);
+}
+
+.boutons-choix-essai {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+}
+
+.btn-essai-oui {
+    background: var(--lmdc-vert);
+    color: var(--lmdc-noir);
+    border: 2px solid var(--lmdc-vert);
+    box-shadow: 0 0 16px var(--lmdc-vert);
+    min-height: 42px;
+    padding: 7px 28px;
+    font-family: inherit;
+    font-size: 1.08rem;
+    font-weight: bold;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.btn-essai-non {
+    background: var(--lmdc-rouge);
+    color: #FFFFFF;
+    border: 2px solid var(--lmdc-rouge);
+    box-shadow: 0 0 16px var(--lmdc-rouge);
+    min-height: 42px;
+    padding: 7px 28px;
+    font-family: inherit;
+    font-size: 1.08rem;
+    font-weight: bold;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+/* Masquage des anciens bandeaux internes devenus inutiles */
+#bandeau-soustitres,
+#bandeau-soustitres-agent {
+    display: none !important;
+}
+
+/* --- 4. ADAPTATION TABLETTES ET SMARTPHONES (ANDROID & IPHONE) --- */
+@media (max-width: 768px) {
+    :root {
+        --hauteur-barre-haut: 50px; /* ~1,2 cm sur téléphone */
+        --hauteur-barre-bas: 66px;  /* ~1,6 cm sur téléphone (2 lignes) */
+    }
+
+    #lmdc-barre-haut {
+        padding: 0 8px;
+    }
+
+    #lmdc-bandeau-audio {
+        gap: 5px;
+    }
+
+    .lmdc-btn-audio {
+        min-width: 34px;
+        min-height: 34px;
+        padding: 4px 7px;
+        font-size: 0.76rem;
+    }
+
+    #lmdc-barre-bas.ouverte {
+        padding: 8px 12px;
+    }
+
+    #lmdc-zone-soustitres {
+        font-size: 0.92rem;
+        line-height: 1.35;
+    }
+
+    #fermer-coulisses,
+    .btn-fermer-ecran {
+        bottom: 10px;
+        right: 10px;
+        width: 40px;
+        height: 40px;
+        font-size: 1.2rem;
+    }
+
+    #bloc-choix-essai {
+        left: 10px;
+        right: 58px;
+        width: auto;
+        transform: none;
+        padding: 10px 12px;
+    }
+
+    .question-choix-essai {
+        font-size: 0.92rem;
+    }
+
+    .btn-essai-oui,
+    .btn-essai-non {
+        padding: 6px 18px;
+        font-size: 0.98rem;
+        min-height: 38px;
+    }
+}
+
+/* Agrandissement doux sur smartphone vertical sans couper le haut ni le bas */
+@media (max-width: 768px) and (orientation: portrait) {
+    .media-agent-lmdc {
+        width: 114vw;
+        height: 100%;
+        object-fit: contain;
+    }
+}
