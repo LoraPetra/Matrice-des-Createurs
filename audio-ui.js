@@ -1,632 +1,623 @@
-/* =========================================================
-   MOTEUR COMMUN AUDIO & ACCESSIBILITÉ — LA MATRICE DES CRÉATEURS
-   Fichier : audio-ui.js (Bandeau permanent + Sous-titres + Voix)
-   ========================================================= */
-
+/* ==========================================================================
+   LA MATRICE DES CRÉATEURS — MOTEUR UNIVERSEL AUDIO, SOUS-TITRES, TTS & STT
+   Compatible : Android, iPhone/iPad (Safari WebKit), Mac, PC Asus/Windows & API LMDC
+   ========================================================================== */
 (function () {
-    const VITESSES = [1.0, 0.85, 0.75, 1.15];
-    const CODES_RTL = ["ar", "ps", "sd", "he", "ur", "fa"];
+    "use strict";
 
-    let indexVitesse = 0;
-    let soustitresActifs = true;
-    let sonActif = true;
+    var vitesses = [0.7, 0.8, 0.9, 1, 1.15, 1.3];
+    var indexVitesse = 3; /* 1x par défaut */
+    var vitesseBasePiste = 1;
+    var volumeCourant = 1;
+    var soustitresActifs = true;
+    var estMuet = false;
+    var lectureActive = false;
+    var enPause = false;
+    var soustitresSuspendus = false;
 
-    let bandeau = null;
-    let btnReculer = null;
-    let btnPlayPause = null;
-    let btnStop = null;
-    let btnAvancer = null;
-    let btnVitesse = null;
-    let btnSoustitres = null;
-    let btnSon = null;
-    let annonceurLecteurEcran = null;
+    var lecteurActif = null;
+    var lecteurRelaisSafari = null;
+    var safariDeverrouille = false;
+    var listeSources = [];
+    var dureesSources = [];
+    var indexPiste = 0;
 
-    let configActuelle = null;
-    let audioCourant = null;
-    let utteranceCourante = null;
-    let paliersAudio = [];
-    let phrasesCourantes = [];
-    let indexPhrase = 0;
-    let enPause = false;
-    let estArrete = true;
-    let modeLecture = "aucun";
-    let chronoPhrase = null;
-    let chronoRelanceParole = null;
-    let ecouteurMetadonnees = null;
-    let jetonSession = 0;
+    var phrasesCourantes = [];
+    var seuilsPhrases = [];
+    var texteCourant = "";
+    var callbacks = {};
+    var jetonSession = 0;
+    var chronoMessage = null;
+    var reconnaissanceActive = null;
 
-    function obtenirCodeLangue() {
-        const brut = (configActuelle && configActuelle.langue) || document.documentElement.lang || "fr";
-        return brut.trim() || "fr";
+    var barreHaut = null;
+    var barreBas = null;
+    var zoneSoustitres = null;
+    var bandeau = null;
+    var btnReculer = null;
+    var btnPause = null;
+    var btnStop = null;
+    var btnAvancer = null;
+    var btnMoins = null;
+    var btnVitesse = null;
+    var btnPlus = null;
+    var btnSoustitres = null;
+    var btnMuet = null;
+
+    /* Déverrouille un canal audio dès le 1er geste (requis sur iPhone/iPad pour VoixNEO.2/3/4) */
+    function deverrouillerAudioSafari() {
+        if (safariDeverrouille) return;
+        safariDeverrouille = true;
+        try {
+            if (!lecteurRelaisSafari) {
+                lecteurRelaisSafari = new Audio();
+                lecteurRelaisSafari.preload = "auto";
+            }
+            lecteurRelaisSafari.muted = true;
+            lecteurRelaisSafari.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+            var p = lecteurRelaisSafari.play();
+            if (p && typeof p.then === "function") {
+                p.then(function () {
+                    lecteurRelaisSafari.pause();
+                    lecteurRelaisSafari.muted = estMuet;
+                }).catch(function () {
+                    lecteurRelaisSafari.muted = estMuet;
+                });
+            } else {
+                lecteurRelaisSafari.pause();
+                lecteurRelaisSafari.muted = estMuet;
+            }
+        } catch (e) {}
     }
 
-    function obtenirLangueSynthese() {
-        const code = obtenirCodeLangue();
-        return code.toLowerCase() === "fr" ? "fr-FR" : code;
+    ["click", "change", "touchend", "keydown"].forEach(function (evt) {
+        document.addEventListener(evt, deverrouillerAudioSafari, { capture: true, passive: true });
+    });
+
+    function creerBouton(texte, labelAria, classeExtra) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "lmdc-btn-audio" + (classeExtra ? " " + classeExtra : "");
+        b.textContent = texte;
+        b.setAttribute("aria-label", labelAria);
+        return b;
     }
 
-    function annoncerAuxLecteurs(message) {
-        if (!annonceurLecteurEcran) return;
-        annonceurLecteurEcran.textContent = "";
-        setTimeout(function () {
-            annonceurLecteurEcran.textContent = message;
-        }, 30);
+    function initialiserCoque() {
+        barreHaut = document.getElementById("lmdc-barre-haut");
+        barreBas = document.getElementById("lmdc-barre-bas");
+        zoneSoustitres = document.getElementById("lmdc-zone-soustitres");
+
+        if (!barreHaut && document.body) {
+            barreHaut = document.createElement("header");
+            barreHaut.id = "lmdc-barre-haut";
+            document.body.insertBefore(barreHaut, document.body.firstChild);
+        }
+        if (!barreBas && document.body) {
+            barreBas = document.createElement("footer");
+            barreBas.id = "lmdc-barre-bas";
+            barreBas.setAttribute("aria-live", "polite");
+            zoneSoustitres = document.createElement("div");
+            zoneSoustitres.id = "lmdc-zone-soustitres";
+            barreBas.appendChild(zoneSoustitres);
+            document.body.appendChild(barreBas);
+        }
     }
 
-    function creerBandeauSiAbsent() {
-        if (bandeau || !document.body) return;
+    function actualiserBarreBas() {
+        initialiserCoque();
+        if (!barreBas || !zoneSoustitres) return;
 
-        bandeau = document.createElement("nav");
-        bandeau.className = "bandeau-audio-lmdc";
-        bandeau.setAttribute("aria-label", "Contrôles de la voix et des sous-titres");
+        var doitOuvrir = soustitresActifs && !soustitresSuspendus && lectureActive && texteCourant !== "";
+        if (doitOuvrir) {
+            zoneSoustitres.textContent = texteCourant;
+            barreBas.classList.add("ouverte");
+        } else {
+            zoneSoustitres.textContent = "";
+            barreBas.classList.remove("ouverte");
+        }
+    }
 
-        btnReculer = document.createElement("button");
-        btnReculer.type = "button";
-        btnReculer.className = "btn-audio-lmdc";
-        btnReculer.textContent = "<<";
-        btnReculer.title = "Phrase précédente";
-        btnReculer.setAttribute("aria-label", "Revenir à la phrase précédente");
+    function appliquerParametresSurPiste(audio) {
+        if (!audio) return;
+        try { audio.muted = estMuet; } catch (e) {}
+        try { audio.volume = volumeCourant; } catch (e) {}
+        try { audio.playbackRate = +(vitesseBasePiste * vitesses[indexVitesse]).toFixed(2); } catch (e) {}
+    }
 
-        btnPlayPause = document.createElement("button");
-        btnPlayPause.type = "button";
-        btnPlayPause.className = "btn-audio-lmdc";
-        btnPlayPause.textContent = "Pause";
-        btnPlayPause.title = "Mettre en pause ou reprendre";
-        btnPlayPause.setAttribute("aria-label", "Mettre la voix en pause");
+    function actualiserAffichageVitesse() {
+        if (!btnVitesse || !btnMoins || !btnPlus) return;
+        var v = vitesses[indexVitesse];
+        btnVitesse.textContent = v + "x";
+        btnMoins.disabled = (indexVitesse <= 0);
+        btnPlus.disabled = (indexVitesse >= vitesses.length - 1);
+        appliquerParametresSurPiste(lecteurActif);
+    }
 
-        btnStop = document.createElement("button");
-        btnStop.type = "button";
-        btnStop.className = "btn-audio-lmdc";
-        btnStop.textContent = "Stop";
-        btnStop.title = "Arrêter la lecture";
-        btnStop.setAttribute("aria-label", "Arrêter la lecture");
+    function calculerSeuilsPhrases(phrases) {
+        var n = phrases.length;
+        if (n === 0) return [];
+        var poids = [];
+        var totalPoids = 0;
+        for (var i = 0; i < n; i++) {
+            var p = Math.max((phrases[i] || "").length, 18);
+            poids.push(p);
+            totalPoids += p;
+        }
+        var seuils = [];
+        var cumul = 0;
+        for (var j = 0; j < n; j++) {
+            seuils.push(cumul / totalPoids);
+            cumul += poids[j];
+        }
+        return seuils;
+    }
 
-        btnAvancer = document.createElement("button");
-        btnAvancer.type = "button";
-        btnAvancer.className = "btn-audio-lmdc";
-        btnAvancer.textContent = ">>";
-        btnAvancer.title = "Phrase suivante";
-        btnAvancer.setAttribute("aria-label", "Passer à la phrase suivante");
+    function calculerRatioGlobal() {
+        if (!lecteurActif) return 0;
 
-        btnVitesse = document.createElement("button");
-        btnVitesse.type = "button";
-        btnVitesse.className = "btn-audio-lmdc";
-        btnVitesse.textContent = "1.00x";
-        btnVitesse.title = "Changer la vitesse de la voix";
-        btnVitesse.setAttribute("aria-label", "Vitesse de la voix : 1.00 fois");
+        if (listeSources.length <= 1) {
+            if (!lecteurActif.duration || isNaN(lecteurActif.duration)) return 0;
+            return Math.min(1, Math.max(0, lecteurActif.currentTime / lecteurActif.duration));
+        }
 
-        btnSoustitres = document.createElement("button");
-        btnSoustitres.type = "button";
-        btnSoustitres.className = "btn-audio-lmdc";
-        btnSoustitres.textContent = "CC";
-        btnSoustitres.title = "Afficher ou masquer les sous-titres";
-        btnSoustitres.setAttribute("aria-label", "Sous-titres activés");
+        if (lecteurActif.duration && !isNaN(lecteurActif.duration) && lecteurActif.duration > 0) {
+            dureesSources[indexPiste] = lecteurActif.duration;
+        }
+
+        var sommeConnue = 0;
+        var nbConnues = 0;
+        for (var i = 0; i < listeSources.length; i++) {
+            if (dureesSources[i] && dureesSources[i] > 0) {
+                sommeConnue += dureesSources[i];
+                nbConnues++;
+            }
+        }
+        var estimation = nbConnues > 0 ? (sommeConnue / nbConnues) : 10;
+        var dureeTotale = 0;
+        var tempsCumule = 0;
+
+        for (var k = 0; k < listeSources.length; k++) {
+            var dk = (dureesSources[k] && dureesSources[k] > 0) ? dureesSources[k] : estimation;
+            dureeTotale += dk;
+            if (k < indexPiste) {
+                tempsCumule += dk;
+            } else if (k === indexPiste) {
+                tempsCumule += (lecteurActif.currentTime || 0);
+            }
+        }
+        if (dureeTotale <= 0) return 0;
+        return Math.min(1, Math.max(0, tempsCumule / dureeTotale));
+    }
+
+    function mettreAJourSoustitres() {
+        if (!lectureActive || phrasesCourantes.length === 0) return;
+        var ratio = calculerRatioGlobal();
+        var idx = 0;
+        for (var i = 0; i < seuilsPhrases.length; i++) {
+            if (ratio >= seuilsPhrases[i]) {
+                idx = i;
+            }
+        }
+        var nouveauTexte = phrasesCourantes[idx] || "";
+        if (nouveauTexte !== texteCourant) {
+            texteCourant = nouveauTexte;
+            actualiserBarreBas();
+        }
+    }
+
+    function nettoyerPistesActuelles() {
+        jetonSession++;
+        if (chronoMessage) {
+            clearTimeout(chronoMessage);
+            chronoMessage = null;
+        }
+        if (window.speechSynthesis) {
+            try { window.speechSynthesis.cancel(); } catch (e) {}
+        }
+        if (lecteurActif) {
+            try {
+                lecteurActif.ontimeupdate = null;
+                lecteurActif.onended = null;
+                lecteurActif.pause();
+                lecteurActif.currentTime = 0;
+            } catch (e) {}
+        }
+        lecteurActif = null;
+        listeSources = [];
+        dureesSources = [];
+        indexPiste = 0;
+        lectureActive = false;
+        enPause = false;
+        soustitresSuspendus = false;
+        texteCourant = "";
+    }
+
+    function chargerSourceMulti(idx, partirDeLaFin, resteSecondes, monJeton) {
+        if (!lecteurActif || idx < 0 || idx >= listeSources.length) return;
+        indexPiste = idx;
+        lecteurActif.src = listeSources[idx];
+        lecteurActif.load();
+        appliquerParametresSurPiste(lecteurActif);
+
+        if (partirDeLaFin) {
+            lecteurActif.addEventListener("loadedmetadata", function () {
+                if (monJeton !== jetonSession) return;
+                if (lecteurActif.duration && !isNaN(lecteurActif.duration)) {
+                    dureesSources[idx] = lecteurActif.duration;
+                    try {
+                        lecteurActif.currentTime = Math.max(0, lecteurActif.duration - (resteSecondes || 5));
+                    } catch (e) {}
+                }
+                mettreAJourSoustitres();
+            }, { once: true });
+        }
+
+        if (!enPause && lectureActive) {
+            lecteurActif.play().catch(function () {
+                if (btnPause) btnPause.textContent = "Lire";
+                enPause = true;
+            });
+        }
+    }
+
+    function creerBandeau() {
+        if (bandeau) return;
+        initialiserCoque();
+        if (!barreHaut) return;
+
+        bandeau = document.createElement("div");
+        bandeau.id = "lmdc-bandeau-audio";
+        bandeau.setAttribute("role", "region");
+        bandeau.setAttribute("aria-label", "Commandes de la voix et des sous-titres");
+
+        btnReculer = creerBouton("<<", "Reculer la voix et les sous-titres de 5 secondes");
+        btnPause = creerBouton("Pause", "Mettre la voix et les sous-titres en pause ou reprendre");
+        btnStop = creerBouton("Stop", "Arrêter la voix", "lmdc-btn-stop");
+        btnAvancer = creerBouton(">>", "Avancer la voix et les sous-titres de 5 secondes");
+        btnMoins = creerBouton("-", "Ralentir la voix et les sous-titres", "lmdc-btn-vitesse-pas");
+        btnVitesse = creerBouton("1x", "Vitesse actuelle (cliquer pour revenir à 1x)", "lmdc-btn-vitesse-valeur");
+        btnPlus = creerBouton("+", "Accélérer la voix et les sous-titres", "lmdc-btn-vitesse-pas");
+        btnSoustitres = creerBouton("CC", "Afficher ou masquer la bande des sous-titres");
         btnSoustitres.setAttribute("aria-pressed", "true");
+        btnMuet = creerBouton("Son", "Couper ou rétablir le son");
+        btnMuet.setAttribute("aria-pressed", "true");
 
-        btnSon = document.createElement("button");
-        btnSon.type = "button";
-        btnSon.className = "btn-audio-lmdc";
-        btnSon.textContent = "Son";
-        btnSon.title = "Activer ou couper la voix";
-        btnSon.setAttribute("aria-label", "Voix activée");
-        btnSon.setAttribute("aria-pressed", "true");
+        btnReculer.addEventListener("click", function () {
+            if (!lecteurActif) return;
+            if (lecteurActif.currentTime >= 5) {
+                lecteurActif.currentTime -= 5;
+            } else if (listeSources.length > 1 && indexPiste > 0) {
+                var reste = 5 - (lecteurActif.currentTime || 0);
+                chargerSourceMulti(indexPiste - 1, true, reste, jetonSession);
+            } else {
+                try { lecteurActif.currentTime = 0; } catch (e) {}
+            }
+            mettreAJourSoustitres();
+        });
 
-        annonceurLecteurEcran = document.createElement("div");
-        annonceurLecteurEcran.className = "sr-only";
-        annonceurLecteurEcran.setAttribute("aria-live", "polite");
-        annonceurLecteurEcran.setAttribute("aria-atomic", "true");
+        btnAvancer.addEventListener("click", function () {
+            if (!lecteurActif) return;
+            if (lecteurActif.duration && (lecteurActif.currentTime + 5 < lecteurActif.duration)) {
+                lecteurActif.currentTime += 5;
+            } else if (listeSources.length > 1 && indexPiste + 1 < listeSources.length) {
+                chargerSourceMulti(indexPiste + 1, false, 0, jetonSession);
+            } else if (lecteurActif.duration) {
+                try { lecteurActif.currentTime = Math.max(0, lecteurActif.duration - 0.2); } catch (e) {}
+            }
+            mettreAJourSoustitres();
+        });
+
+        btnPause.addEventListener("click", function () {
+            if (!lecteurActif) return;
+            if (!lectureActive) {
+                enPause = false;
+                lectureActive = true;
+                soustitresSuspendus = false;
+                texteCourant = phrasesCourantes[0] || "";
+                actualiserBarreBas();
+                if (listeSources.length > 1) {
+                    chargerSourceMulti(0, false, 0, jetonSession);
+                } else {
+                    appliquerParametresSurPiste(lecteurActif);
+                    try { lecteurActif.currentTime = 0; } catch (e) {}
+                    lecteurActif.play().catch(function () {});
+                }
+                btnPause.textContent = "Pause";
+                if (typeof callbacks.onResume === "function") callbacks.onResume();
+                return;
+            }
+            if (!enPause) {
+                enPause = true;
+                lecteurActif.pause();
+                btnPause.textContent = "Lire";
+                if (typeof callbacks.onPause === "function") callbacks.onPause();
+            } else {
+                enPause = false;
+                appliquerParametresSurPiste(lecteurActif);
+                lecteurActif.play().catch(function () {});
+                btnPause.textContent = "Pause";
+                if (typeof callbacks.onResume === "function") callbacks.onResume();
+            }
+        });
+
+        btnStop.addEventListener("click", function () {
+            if (window.speechSynthesis) {
+                try { window.speechSynthesis.cancel(); } catch (e) {}
+            }
+            if (lecteurActif) {
+                try {
+                    lecteurActif.pause();
+                    lecteurActif.currentTime = 0;
+                } catch (e) {}
+            }
+            indexPiste = 0;
+            lectureActive = false;
+            enPause = true;
+            texteCourant = "";
+            actualiserBarreBas();
+            btnPause.textContent = "Lire";
+            if (typeof callbacks.onStop === "function") callbacks.onStop();
+        });
+
+        btnMoins.addEventListener("click", function () {
+            if (indexVitesse > 0) {
+                indexVitesse--;
+                actualiserAffichageVitesse();
+            }
+        });
+
+        btnVitesse.addEventListener("click", function () {
+            indexVitesse = 3; /* Retour direct à 1x */
+            actualiserAffichageVitesse();
+        });
+
+        btnPlus.addEventListener("click", function () {
+            if (indexVitesse < vitesses.length - 1) {
+                indexVitesse++;
+                actualiserAffichageVitesse();
+            }
+        });
+
+        btnSoustitres.addEventListener("click", function () {
+            soustitresActifs = !soustitresActifs;
+            btnSoustitres.setAttribute("aria-pressed", soustitresActifs ? "true" : "false");
+            btnSoustitres.classList.toggle("lmdc-btn-inactif", !soustitresActifs);
+            actualiserBarreBas();
+        });
+
+        btnMuet.addEventListener("click", function () {
+            estMuet = !estMuet;
+            if (lecteurActif) {
+                try { lecteurActif.muted = estMuet; } catch (e) {}
+            }
+            btnMuet.textContent = estMuet ? "Muet" : "Son";
+            btnMuet.setAttribute("aria-pressed", estMuet ? "false" : "true");
+            btnMuet.classList.toggle("lmdc-btn-inactif", estMuet);
+        });
 
         bandeau.appendChild(btnReculer);
-        bandeau.appendChild(btnPlayPause);
+        bandeau.appendChild(btnPause);
         bandeau.appendChild(btnStop);
         bandeau.appendChild(btnAvancer);
+        bandeau.appendChild(btnMoins);
         bandeau.appendChild(btnVitesse);
+        bandeau.appendChild(btnPlus);
         bandeau.appendChild(btnSoustitres);
-        bandeau.appendChild(btnSon);
-        document.body.appendChild(bandeau);
-        document.body.appendChild(annonceurLecteurEcran);
+        bandeau.appendChild(btnMuet);
 
-        btnReculer.addEventListener("click", reculerPhrase);
-        btnPlayPause.addEventListener("click", basculerPlayPause);
-        btnStop.addEventListener("click", stopperLecture);
-        btnAvancer.addEventListener("click", avancerPhrase);
-        btnVitesse.addEventListener("click", changerVitesse);
-        btnSoustitres.addEventListener("click", basculerSoustitres);
-        btnSon.addEventListener("click", basculerSon);
+        barreHaut.appendChild(bandeau);
+        actualiserAffichageVitesse();
     }
 
-    function appliquerVisibiliteSoustitres() {
-        if (!configActuelle || !configActuelle.zoneSoustitres) return;
-        const zone = configActuelle.zoneSoustitres;
-        const codeLangue = obtenirCodeLangue();
-        const prefixeLangue = codeLangue.split("-")[0].toLowerCase();
+    function demarrer(options) {
+        if (!options) return;
+        creerBandeau();
+        nettoyerPistesActuelles();
 
-        zone.setAttribute("aria-live", "polite");
-        zone.setAttribute("aria-atomic", "true");
-        zone.setAttribute("lang", codeLangue);
-        zone.setAttribute("dir", CODES_RTL.indexOf(prefixeLangue) !== -1 ? "rtl" : "ltr");
+        var monJeton = ++jetonSession;
+        callbacks = {
+            onPause: options.onPause || null,
+            onResume: options.onResume || null,
+            onStop: options.onStop || null,
+            onEnded: options.onEnded || null
+        };
 
-        if (soustitresActifs) {
-            zone.classList.remove("soustitres-masques");
-        } else {
-            zone.classList.add("soustitres-masques");
-        }
-    }
+        vitesseBasePiste = options.vitesseBase || 1;
+        volumeCourant = (options.volume !== undefined) ? options.volume : 1;
+        phrasesCourantes = Array.isArray(options.phrases) ? options.phrases.slice() : [];
+        seuilsPhrases = calculerSeuilsPhrases(phrasesCourantes);
 
-    function ecrireSoustitre(texte) {
-        if (!configActuelle || !configActuelle.zoneSoustitres) return;
-        appliquerVisibiliteSoustitres();
-        if (configActuelle.zoneSoustitres.textContent !== texte) {
-            configActuelle.zoneSoustitres.textContent = texte;
-        }
-    }
-
-    function mettreAJourBoutonPlayPause() {
-        if (!btnPlayPause) return;
-        if (enPause || estArrete) {
-            btnPlayPause.textContent = "Lire";
-            btnPlayPause.setAttribute("aria-label", "Lancer ou reprendre la lecture");
-        } else {
-            btnPlayPause.textContent = "Pause";
-            btnPlayPause.setAttribute("aria-label", "Mettre la voix en pause");
-        }
-    }
-
-    function positionnerTempsMp3(secondes) {
-        if (!audioCourant) return;
-        if (ecouteurMetadonnees) {
-            audioCourant.removeEventListener("loadedmetadata", ecouteurMetadonnees);
-            ecouteurMetadonnees = null;
-        }
-        if (audioCourant.readyState >= 1) {
-            try {
-                audioCourant.currentTime = secondes;
-            } catch (e) {}
-        } else if (secondes > 0) {
-            const cibleAudio = audioCourant;
-            ecouteurMetadonnees = function () {
-                ecouteurMetadonnees = null;
-                if (audioCourant !== cibleAudio) return;
-                try {
-                    cibleAudio.currentTime = secondes;
-                } catch (e) {}
-            };
-            cibleAudio.addEventListener("loadedmetadata", ecouteurMetadonnees, { once: true });
-        }
-    }
-
-    function positionnerPhraseMp3(indexCible) {
-        if (!audioCourant || !paliersAudio[indexCible]) return;
-        if (audioCourant.readyState >= 1 && audioCourant.duration && !isNaN(audioCourant.duration)) {
-            const temps = indexCible === 0
-                ? 0
-                : Math.min(audioCourant.duration, paliersAudio[indexCible].debut * audioCourant.duration + 0.02);
-            positionnerTempsMp3(temps);
-        } else if (indexCible > 0) {
-            const cibleAudio = audioCourant;
-            if (ecouteurMetadonnees) {
-                cibleAudio.removeEventListener("loadedmetadata", ecouteurMetadonnees);
-            }
-            ecouteurMetadonnees = function () {
-                ecouteurMetadonnees = null;
-                if (audioCourant !== cibleAudio || !cibleAudio.duration || isNaN(cibleAudio.duration)) return;
-                try {
-                    cibleAudio.currentTime = Math.min(
-                        cibleAudio.duration,
-                        paliersAudio[indexCible].debut * cibleAudio.duration + 0.02
-                    );
-                } catch (e) {}
-            };
-            cibleAudio.addEventListener("loadedmetadata", ecouteurMetadonnees, { once: true });
-        } else {
-            positionnerTempsMp3(0);
-        }
-    }
-
-    function detacherEcouteursMp3() {
-        if (!audioCourant) return;
-        if (ecouteurMetadonnees) {
-            audioCourant.removeEventListener("loadedmetadata", ecouteurMetadonnees);
-            ecouteurMetadonnees = null;
-        }
-        audioCourant.removeEventListener("timeupdate", surProgressionMp3);
-        audioCourant.removeEventListener("ended", surFinMp3);
-        audioCourant.removeEventListener("error", surErreurMp3);
-    }
-
-    function attacherEcouteursMp3() {
-        if (!audioCourant) return;
-        detacherEcouteursMp3();
-        audioCourant.addEventListener("timeupdate", surProgressionMp3);
-        audioCourant.addEventListener("ended", surFinMp3);
-        audioCourant.addEventListener("error", surErreurMp3);
-    }
-
-    function appliquerReglagesAudioMp3() {
-        if (!audioCourant) return;
-        if ("preservesPitch" in audioCourant) audioCourant.preservesPitch = true;
-        if ("webkitPreservesPitch" in audioCourant) audioCourant.webkitPreservesPitch = true;
-        if ("mozPreservesPitch" in audioCourant) audioCourant.mozPreservesPitch = true;
-        audioCourant.playbackRate = VITESSES[indexVitesse];
-        audioCourant.muted = !sonActif;
-    }
-
-    function nettoyerFluxActif() {
-        jetonSession++;
-        if (chronoPhrase) {
-            clearTimeout(chronoPhrase);
-            chronoPhrase = null;
-        }
-        if (chronoRelanceParole) {
-            clearTimeout(chronoRelanceParole);
-            chronoRelanceParole = null;
-        }
-        utteranceCourante = null;
-        if ("speechSynthesis" in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
-            window.speechSynthesis.cancel();
-        }
-        if (audioCourant) {
-            detacherEcouteursMp3();
-            audioCourant.pause();
-        }
-    }
-
-    function terminerNaturellement() {
-        nettoyerFluxActif();
-        estArrete = true;
-        enPause = false;
-        mettreAJourBoutonPlayPause();
-        if (configActuelle && typeof configActuelle.onEnded === "function") {
-            configActuelle.onEnded();
-        }
-    }
-
-    function surProgressionMp3() {
-        if (!audioCourant || !audioCourant.duration || isNaN(audioCourant.duration)) return;
-        const ratio = audioCourant.currentTime / audioCourant.duration;
-        for (let i = 0; i < paliersAudio.length; i++) {
-            const dernier = i === paliersAudio.length - 1;
-            if (ratio >= paliersAudio[i].debut && (ratio < paliersAudio[i].fin || dernier)) {
-                indexPhrase = i;
-                ecrireSoustitre(paliersAudio[i].texte);
-                break;
-            }
-        }
-    }
-
-    function surFinMp3() {
-        terminerNaturellement();
-    }
-
-    function basculerVersSecoursPhrases() {
-        if (modeLecture !== "mp3") return;
-        detacherEcouteursMp3();
-        audioCourant = null;
-        demarrerModePhrases(indexPhrase);
-    }
-
-    function surErreurMp3() {
-        basculerVersSecoursPhrases();
-    }
-
-    function lirePhraseCourante() {
-        if (indexPhrase >= phrasesCourantes.length) {
-            terminerNaturellement();
-            return;
-        }
-
-        const monJeton = ++jetonSession;
-        const texte = phrasesCourantes[indexPhrase];
-        ecrireSoustitre(texte);
-
-        if (chronoPhrase) {
-            clearTimeout(chronoPhrase);
-            chronoPhrase = null;
-        }
-        if (chronoRelanceParole) {
-            clearTimeout(chronoRelanceParole);
-            chronoRelanceParole = null;
-        }
-        utteranceCourante = null;
-
-        const dureeSecours = Math.max(
-            2600,
-            Math.round((texte.length * 65) / VITESSES[indexVitesse])
-        );
-
-        if (!sonActif || !("speechSynthesis" in window)) {
-            chronoPhrase = setTimeout(function () {
-                if (monJeton !== jetonSession || enPause || estArrete) return;
-                indexPhrase++;
-                lirePhraseCourante();
-            }, dureeSecours);
-            return;
-        }
-
-        function lancerSynthese() {
-            if (monJeton !== jetonSession || enPause || estArrete) return;
-
-            const parole = new SpeechSynthesisUtterance(texte);
-            utteranceCourante = parole;
-            parole.lang = obtenirLangueSynthese();
-            parole.rate = VITESSES[indexVitesse];
-
-            let dejaAvance = false;
-            function passerSuivante() {
-                if (dejaAvance || monJeton !== jetonSession || enPause || estArrete) return;
-                dejaAvance = true;
-                utteranceCourante = null;
-                if (chronoPhrase) {
-                    clearTimeout(chronoPhrase);
-                    chronoPhrase = null;
-                }
-                indexPhrase++;
-                lirePhraseCourante();
-            }
-
-            parole.onend = passerSuivante;
-            parole.onerror = function () {
-                if (dejaAvance || monJeton !== jetonSession || enPause || estArrete) return;
-                utteranceCourante = null;
-                if (chronoPhrase) clearTimeout(chronoPhrase);
-                chronoPhrase = setTimeout(passerSuivante, dureeSecours);
-            };
-
-            chronoPhrase = setTimeout(passerSuivante, dureeSecours + 4000);
-            window.speechSynthesis.speak(parole);
-        }
-
-        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
-            window.speechSynthesis.cancel();
-            chronoRelanceParole = setTimeout(lancerSynthese, 60);
-        } else {
-            lancerSynthese();
-        }
-    }
-
-    function demarrerModePhrases(indexDepart) {
-        modeLecture = "phrases";
-        indexPhrase = typeof indexDepart === "number" ? indexDepart : 0;
-        enPause = false;
-        estArrete = false;
-        mettreAJourBoutonPlayPause();
-        lirePhraseCourante();
-    }
-
-    function demarrerModeMp3(indexDepart) {
-        modeLecture = "mp3";
-        indexPhrase = typeof indexDepart === "number" ? indexDepart : 0;
-        enPause = false;
-        estArrete = false;
-        mettreAJourBoutonPlayPause();
-
-        const total = phrasesCourantes.reduce(function (acc, p) {
-            return acc + p.length;
-        }, 0) || 1;
-        let cumul = 0;
-        paliersAudio = phrasesCourantes.map(function (p) {
-            const debut = cumul / total;
-            cumul += p.length;
-            return { texte: p, debut: debut, fin: cumul / total };
-        });
-
-        audioCourant = configActuelle.audioElement || new Audio(configActuelle.audioSrc);
-        appliquerReglagesAudioMp3();
-        attacherEcouteursMp3();
-        positionnerPhraseMp3(indexPhrase);
-
-        ecrireSoustitre(phrasesCourantes[indexPhrase] || phrasesCourantes[0] || "");
-
-        audioCourant.play().catch(function () {
-            basculerVersSecoursPhrases();
-        });
-    }
-
-    function basculerPlayPause() {
-        if (!configActuelle) return;
-
-        if (estArrete) {
-            const depart = indexPhrase >= phrasesCourantes.length ? 0 : indexPhrase;
-            if (configActuelle.audioElement || configActuelle.audioSrc) {
-                demarrerModeMp3(depart);
-            } else {
-                demarrerModePhrases(depart);
-            }
-            if (typeof configActuelle.onResume === "function") configActuelle.onResume();
-            return;
-        }
-
-        if (!enPause) {
-            enPause = true;
-            jetonSession++;
-            if (chronoPhrase) {
-                clearTimeout(chronoPhrase);
-                chronoPhrase = null;
-            }
-            if (chronoRelanceParole) {
-                clearTimeout(chronoRelanceParole);
-                chronoRelanceParole = null;
-            }
-            if (modeLecture === "mp3" && audioCourant) {
-                audioCourant.pause();
-            } else if ("speechSynthesis" in window) {
-                window.speechSynthesis.cancel();
-            }
-            mettreAJourBoutonPlayPause();
-            if (typeof configActuelle.onPause === "function") configActuelle.onPause();
-        } else {
-            enPause = false;
-            mettreAJourBoutonPlayPause();
-            if (modeLecture === "mp3" && audioCourant) {
-                attacherEcouteursMp3();
-                appliquerReglagesAudioMp3();
-                audioCourant.play().catch(function () {});
-            } else {
-                lirePhraseCourante();
-            }
-            if (typeof configActuelle.onResume === "function") configActuelle.onResume();
-        }
-    }
-
-    function stopperLecture() {
-        if (!configActuelle) return;
-        nettoyerFluxActif();
-        estArrete = true;
-        enPause = false;
-        indexPhrase = 0;
-        if (audioCourant) {
-            positionnerTempsMp3(0);
-        }
-        ecrireSoustitre(phrasesCourantes[0] || "");
-        mettreAJourBoutonPlayPause();
-        if (typeof configActuelle.onStop === "function") configActuelle.onStop();
-    }
-
-    function reculerPhrase() {
-        if (!configActuelle || phrasesCourantes.length === 0) return;
-        const etaitEnPauseOuArrete = enPause || estArrete;
-
-        if (modeLecture === "mp3" && audioCourant) {
-            if (estArrete) {
-                indexPhrase = Math.max(0, phrasesCourantes.length - 1);
-            } else if (audioCourant.duration && !isNaN(audioCourant.duration)) {
-                const debutActuel = paliersAudio[indexPhrase].debut * audioCourant.duration;
-                if (audioCourant.currentTime - debutActuel <= 1.8) {
-                    indexPhrase = Math.max(0, indexPhrase - 1);
-                }
-            } else {
-                indexPhrase = Math.max(0, indexPhrase - 1);
-            }
-            attacherEcouteursMp3();
-            appliquerReglagesAudioMp3();
-            positionnerPhraseMp3(indexPhrase);
-            ecrireSoustitre(paliersAudio[indexPhrase].texte);
-            estArrete = false;
-            enPause = false;
-            mettreAJourBoutonPlayPause();
-            audioCourant.play().catch(function () {
-                basculerVersSecoursPhrases();
+        if (Array.isArray(options.sources) && options.sources.length > 0) {
+            listeSources = options.sources.slice();
+            dureesSources = new Array(listeSources.length);
+            listeSources.forEach(function (src, i) {
+                var sonde = new Audio();
+                sonde.preload = "metadata";
+                sonde.src = src;
+                sonde.addEventListener("loadedmetadata", function () {
+                    if (sonde.duration && !isNaN(sonde.duration)) {
+                        dureesSources[i] = sonde.duration;
+                    }
+                }, { once: true });
             });
-            if (etaitEnPauseOuArrete && typeof configActuelle.onResume === "function") {
-                configActuelle.onResume();
+            if (!lecteurRelaisSafari) {
+                lecteurRelaisSafari = new Audio();
             }
-            return;
+            lecteurActif = lecteurRelaisSafari;
+            lecteurActif.src = listeSources[0];
+            lecteurActif.load();
+        } else if (options.audioElement) {
+            listeSources = [];
+            lecteurActif = options.audioElement;
+            try { lecteurActif.currentTime = 0; } catch (e) {}
+        } else if (options.src) {
+            listeSources = [options.src];
+            if (!lecteurRelaisSafari) {
+                lecteurRelaisSafari = new Audio();
+            }
+            lecteurActif = lecteurRelaisSafari;
+            lecteurActif.src = options.src;
+            lecteurActif.load();
         }
 
-        indexPhrase = estArrete ? Math.max(0, phrasesCourantes.length - 1) : Math.max(0, indexPhrase - 1);
-        estArrete = false;
+        if (!lecteurActif) return;
+
+        indexPiste = 0;
+        lectureActive = true;
         enPause = false;
-        mettreAJourBoutonPlayPause();
-        lirePhraseCourante();
-        if (etaitEnPauseOuArrete && typeof configActuelle.onResume === "function") {
-            configActuelle.onResume();
-        }
+        soustitresSuspendus = false;
+        texteCourant = phrasesCourantes[0] || "";
+
+        appliquerParametresSurPiste(lecteurActif);
+
+        lecteurActif.ontimeupdate = function () {
+            if (monJeton !== jetonSession) return;
+            mettreAJourSoustitres();
+        };
+
+        lecteurActif.onended = function () {
+            if (monJeton !== jetonSession) return;
+            if (listeSources.length > 1 && indexPiste + 1 < listeSources.length) {
+                chargerSourceMulti(indexPiste + 1, false, 0, monJeton);
+            } else {
+                lectureActive = false;
+                enPause = false;
+                texteCourant = "";
+                actualiserBarreBas();
+                if (btnPause) btnPause.textContent = "Lire";
+                if (typeof callbacks.onEnded === "function") {
+                    callbacks.onEnded();
+                }
+            }
+        };
+
+        if (bandeau) bandeau.classList.add("lmdc-bandeau-visible");
+        if (btnPause) btnPause.textContent = "Pause";
+        actualiserBarreBas();
+
+        lecteurActif.play().catch(function () {
+            if (btnPause) btnPause.textContent = "Lire";
+            enPause = true;
+        });
     }
 
-    function avancerPhrase() {
-        if (!configActuelle || phrasesCourantes.length === 0 || estArrete) return;
+    /* Passerelle Text-to-Speech (synthèse vocale prête pour l'API LMDC) */
+    function parlerTexte(texte, options) {
+        creerBandeau();
+        nettoyerPistesActuelles();
+        if (bandeau) bandeau.classList.add("lmdc-bandeau-visible");
+        if (!texte) return;
 
-        if (indexPhrase >= phrasesCourantes.length - 1) {
-            terminerNaturellement();
+        var opts = options || {};
+        lectureActive = true;
+        soustitresSuspendus = false;
+        texteCourant = texte;
+        actualiserBarreBas();
+
+        if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance === "undefined" || estMuet) {
+            chronoMessage = setTimeout(function () {
+                lectureActive = false;
+                texteCourant = "";
+                actualiserBarreBas();
+                if (typeof opts.onEnded === "function") opts.onEnded();
+            }, Math.max(2500, texte.length * 60));
             return;
         }
 
-        indexPhrase++;
-        if (modeLecture === "mp3" && audioCourant) {
-            positionnerPhraseMp3(indexPhrase);
-            ecrireSoustitre(paliersAudio[indexPhrase].texte);
-            return;
-        }
-
-        if (!enPause) {
-            lirePhraseCourante();
-        } else {
-            ecrireSoustitre(phrasesCourantes[indexPhrase]);
-        }
+        var enonce = new window.SpeechSynthesisUtterance(texte);
+        enonce.lang = opts.langue || "fr-FR";
+        enonce.rate = vitesses[indexVitesse];
+        enonce.onend = function () {
+            lectureActive = false;
+            texteCourant = "";
+            actualiserBarreBas();
+            if (typeof opts.onEnded === "function") opts.onEnded();
+        };
+        window.speechSynthesis.speak(enonce);
     }
 
-    function changerVitesse() {
-        indexVitesse = (indexVitesse + 1) % VITESSES.length;
-        const v = VITESSES[indexVitesse];
-        const texteVitesse = v.toFixed(2) + "x";
-        btnVitesse.textContent = texteVitesse;
-        btnVitesse.setAttribute("aria-label", "Vitesse de la voix : " + texteVitesse);
-        annoncerAuxLecteurs("Vitesse réglée sur " + texteVitesse);
-
-        if (modeLecture === "mp3" && audioCourant) {
-            appliquerReglagesAudioMp3();
-        } else if (modeLecture === "phrases" && !enPause && !estArrete) {
-            lirePhraseCourante();
+    /* Passerelle Speech-to-Text (dictée vocale au micro prête pour l'API LMDC) */
+    function ecouterDictee(options) {
+        var opts = options || {};
+        var Reconnaissance = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!Reconnaissance) {
+            if (typeof opts.onErreur === "function") opts.onErreur("dictee-non-supportee");
+            return null;
         }
-    }
+        arreterDictee();
+        reconnaissanceActive = new Reconnaissance();
+        reconnaissanceActive.lang = opts.langue || "fr-FR";
+        reconnaissanceActive.interimResults = !!opts.resultatsIntermediaires;
+        reconnaissanceActive.continuous = !!opts.continu;
 
-    function basculerSoustitres() {
-        soustitresActifs = !soustitresActifs;
-        btnSoustitres.classList.toggle("etat-coupe", !soustitresActifs);
-        btnSoustitres.setAttribute("aria-pressed", soustitresActifs ? "true" : "false");
-        btnSoustitres.setAttribute(
-            "aria-label",
-            soustitresActifs ? "Sous-titres activés" : "Sous-titres masqués"
-        );
-        appliquerVisibiliteSoustitres();
-        annoncerAuxLecteurs(soustitresActifs ? "Sous-titres affichés" : "Sous-titres masqués");
-    }
-
-    function basculerSon() {
-        sonActif = !sonActif;
-        btnSon.classList.toggle("etat-coupe", !sonActif);
-        btnSon.setAttribute("aria-pressed", sonActif ? "true" : "false");
-        btnSon.setAttribute("aria-label", sonActif ? "Voix activée" : "Voix coupée");
-        annoncerAuxLecteurs(sonActif ? "Voix activée" : "Voix coupée");
-
-        if (modeLecture === "mp3" && audioCourant) {
-            audioCourant.muted = !sonActif;
-        } else if (modeLecture === "phrases") {
-            if (!sonActif && "speechSynthesis" in window) {
-                window.speechSynthesis.cancel();
+        reconnaissanceActive.onresult = function (e) {
+            var transcription = "";
+            for (var i = e.resultIndex; i < e.results.length; i++) {
+                transcription += e.results[i][0].transcript;
             }
-            if (!enPause && !estArrete) {
-                lirePhraseCourante();
+            if (typeof opts.onResultat === "function") {
+                opts.onResultat(transcription.trim(), e.results[e.results.length - 1].isFinal);
             }
+        };
+        reconnaissanceActive.onerror = function (e) {
+            if (typeof opts.onErreur === "function") opts.onErreur(e.error);
+        };
+        reconnaissanceActive.onend = function () {
+            if (typeof opts.onFin === "function") opts.onFin();
+        };
+        reconnaissanceActive.start();
+        return reconnaissanceActive;
+    }
+
+    function arreterDictee() {
+        if (reconnaissanceActive) {
+            try { reconnaissanceActive.stop(); } catch (e) {}
+            reconnaissanceActive = null;
         }
+    }
+
+    function suspendreSoustitres(suspendre) {
+        soustitresSuspendus = !!suspendre;
+        actualiserBarreBas();
+    }
+
+    function afficherMessageCourt(texte, dureeMs) {
+        creerBandeau();
+        if (bandeau) bandeau.classList.add("lmdc-bandeau-visible");
+        if (chronoMessage) clearTimeout(chronoMessage);
+        lectureActive = true;
+        soustitresSuspendus = false;
+        texteCourant = texte || "";
+        actualiserBarreBas();
+        chronoMessage = setTimeout(function () {
+            chronoMessage = null;
+            lectureActive = false;
+            texteCourant = "";
+            actualiserBarreBas();
+        }, dureeMs || 3500);
+    }
+
+    function arreterEtMasquer() {
+        nettoyerPistesActuelles();
+        callbacks = {};
+        actualiserBarreBas();
+        if (btnPause) btnPause.textContent = "Lire";
     }
 
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", creerBandeauSiAbsent);
+        document.addEventListener("DOMContentLoaded", initialiserCoque);
     } else {
-        creerBandeauSiAbsent();
+        initialiserCoque();
     }
 
     window.LMDCAudioUI = {
-        demarrer: function (options) {
-            creerBandeauSiAbsent();
-            nettoyerFluxActif();
-            configActuelle = options || {};
-            phrasesCourantes = configActuelle.phrases || [];
-            indexPhrase = 0;
-            audioCourant = null;
-            bandeau.classList.add("bandeau-actif");
-            appliquerVisibiliteSoustitres();
-
-            if (configActuelle.audioElement || configActuelle.audioSrc) {
-                demarrerModeMp3(0);
-            } else {
-                demarrerModePhrases(0);
-            }
-        },
-        arreterEtMasquer: function () {
-            nettoyerFluxActif();
-            estArrete = true;
-            enPause = false;
-            mettreAJourBoutonPlayPause();
-            if (audioCourant) {
-                positionnerTempsMp3(0);
-                audioCourant = null;
-            }
-            configActuelle = null;
-            if (bandeau) {
-                bandeau.classList.remove("bandeau-actif");
-            }
-        }
+        demarrer: demarrer,
+        arreterEtMasquer: arreterEtMasquer,
+        suspendreSoustitres: suspendreSoustitres,
+        afficherMessageCourt: afficherMessageCourt,
+        parlerTexte: parlerTexte,
+        ecouterDictee: ecouterDictee,
+        arreterDictee: arreterDictee
     };
 })();
