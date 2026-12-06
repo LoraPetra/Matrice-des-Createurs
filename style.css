@@ -269,28 +269,16 @@ body .interface #fenetre-capture input[type="email"] {
     box-sizing: border-box !important;
 }
 
-/* --- 5. ÉCRANS DE FILMS UNIVERSELS (COULISSES, THIERRY & FUTURE API LMDC) --- */
 body #ecran-coulisses,
 body #ecran-agent,
 body .lmdc-ecran-film {
-    position: fixed !important;
-    top: var(--espace-haut-actif) !important;
-    bottom: var(--espace-bas-actif) !important;
-    left: 0 !important;
-    right: 0 !important;
-    width: 100% !important;
-    height: auto !important;
-    background-color: var(--lmdc-noir) !important;
-    z-index: 10000 !important;
-    overflow: hidden !important;
-    transition: bottom 0.2s ease;
+    display: none !important;
 }
-
+body #ecran-coulisses.actif,
 body #ecran-agent.actif,
 body .lmdc-ecran-film.actif {
     display: block !important;
 }
-
 /* CADRAGE INTÉGRAL SANS COUPURE (CHAPEAU, BUSTE ET ÉQUIPE ENTIERS) */
 body #ecran-coulisses .media-coulisses,
 body #ecran-agent .media-agent-lmdc,
@@ -487,20 +475,126 @@ body #ecran-agent #bloc-choix-essai {
         padding: 10px 12px !important;
     }
 }
-
-/* Agrandissement équilibré sur téléphone vertical sans couper le haut ni le bas */
-@media (max-width: 768px) and (orientation: portrait) {
-    body #ecran-agent .media-agent-lmdc,
-    body .lmdc-ecran-film .lmdc-media-universel {
-        width: 155vw !important;
+/* Cadrage complet sans découpe et boutons Oui (vert) / Non (rouge) */
+body #ecran-coulisses .media-coulisses,
+body #ecran-agent .media-agent-lmdc,
+body .lmdc-ecran-film .lmdc-media-universel {
+    left: 0 !important;
+    right: 0 !important;
+    transform: none !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    object-fit: contain !important;
+}
+body #ecran-agent #bloc-choix-essai {
+    display: none !important;
+    box-sizing: border-box !important;
+    background-color: rgba(0, 0, 0, 0.94) !important;
+    border: 2px solid var(--lmdc-vert) !important;
+    box-shadow: 0 0 22px rgba(0, 255, 65, 0.6) !important;
+    padding: 12px 20px;
+    border-radius: 10px !important;
+    text-align: center !important;
+}
+body #ecran-agent #bloc-choix-essai.actif {
+    display: block !important;
+}
+body #ecran-agent .question-choix-essai {
+    color: var(--lmdc-vert) !important;
+    font-size: 1.08rem !important;
+    line-height: 1.35 !important;
+    margin: 0 0 10px 0 !important;
+    text-shadow: 0 0 6px var(--lmdc-vert) !important;
+}
+body #ecran-agent .boutons-choix-essai {
+    display: flex !important;
+    gap: 20px !important;
+    justify-content: center !important;
+    flex-wrap: wrap !important;
+}
+body #ecran-agent .btn-essai-oui {
+    -webkit-appearance: none;
+    appearance: none;
+    touch-action: manipulation;
+    background-color: var(--lmdc-vert) !important;
+    color: var(--lmdc-noir) !important;
+    border: 2px solid var(--lmdc-vert) !important;
+    box-shadow: 0 0 16px var(--lmdc-vert) !important;
+    min-width: 110px !important;
+    min-height: 42px !important;
+    padding: 7px 28px !important;
+    font-family: 'Courier New', Courier, monospace !important;
+    font-size: 1.1rem !important;
+    font-weight: bold !important;
+    border-radius: 8px !important;
+    cursor: pointer !important;
+}
+body #ecran-agent .btn-essai-non {
+    -webkit-appearance: none;
+    appearance: none;
+    touch-action: manipulation;
+    background-color: var(--lmdc-rouge) !important;
+    color: #FFFFFF !important;
+    border: 2px solid var(--lmdc-rouge) !important;
+    box-shadow: 0 0 16px var(--lmdc-rouge) !important;
+    min-width: 110px !important;
+    min-height: 42px !important;
+    padding: 7px 28px !important;
+    font-family: 'Courier New', Courier, monospace !important;
+    font-size: 1.1rem !important;
+    font-weight: bold !important;
+    border-radius: 8px !important;
+    cursor: pointer !important;
+}
+@media (max-width: 768px) {
+    body #ecran-agent .question-choix-essai {
+        font-size: 0.95rem !important;
     }
-
-    body #ecran-coulisses .media-coulisses {
-        width: 125vw !important;
+    body #ecran-agent .btn-essai-oui,
+    body #ecran-agent .btn-essai-non {
+        min-width: 90px !important;
+        padding: 6px 18px !important;
+        font-size: 1rem !important;
     }
 }
-
-/* Conserve le curseur Néo sur PC tactile avec souris, le masque uniquement sur vrai mobile/tablette */
+@media (min-width: 1800px) {
+    :root {
+        --hauteur-barre-haut: 66px;
+        --hauteur-barre-bas: 92px;
+    }
+    #lmdc-zone-soustitres {
+        max-width: 1280px;
+        font-size: 1.22rem;
+        line-height: 1.4;
+    }
+    .lmdc-btn-audio {
+        min-width: 42px;
+        min-height: 42px;
+        padding: 6px 14px;
+        font-size: 0.95rem;
+    }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+    :root {
+        --hauteur-barre-haut: 42px;
+        --hauteur-barre-bas: 56px;
+    }
+    .lmdc-btn-audio {
+        min-height: 28px;
+        padding: 3px 6px;
+        font-size: 0.72rem;
+    }
+    #lmdc-zone-soustitres {
+        font-size: 0.82rem;
+        line-height: 1.26;
+    }
+    body .interface #fenetre-capture {
+        padding: 14px 20px !important;
+        max-height: 92% !important;
+    }
+}
 @media (hover: none) and (pointer: coarse) {
     #curseur-neo {
         display: none !important;
