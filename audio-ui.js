@@ -104,17 +104,21 @@
         }
     }
 
+    var detecteurRTL = /[\u0591-\u07FF\u08A0-\u08FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
     function actualiserBarreBas() {
         initialiserCoque();
         if (!barreBas || !zoneSoustitres) return;
-
         var doitOuvrir = soustitresActifs && !soustitresSuspendus && lectureActive && texteCourant !== "";
         if (doitOuvrir) {
+            zoneSoustitres.setAttribute("dir", detecteurRTL.test(texteCourant) ? "rtl" : "ltr");
             zoneSoustitres.textContent = texteCourant;
             barreBas.classList.add("ouverte");
+            if (document.body) document.body.classList.add("lmdc-soustitres-ouverts");
         } else {
+            zoneSoustitres.removeAttribute("dir");
             zoneSoustitres.textContent = "";
             barreBas.classList.remove("ouverte");
+            if (document.body) document.body.classList.remove("lmdc-soustitres-ouverts");
         }
     }
 
@@ -605,12 +609,16 @@
         if (btnPause) btnPause.textContent = "Lire";
     }
 
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", initialiserCoque);
-    } else {
-        initialiserCoque();
+   function afficherBandeauDesOuverture() {
+        creerBandeau();
+        if (bandeau) bandeau.classList.add("lmdc-bandeau-visible");
+        if (btnPause && !lectureActive) btnPause.textContent = "Lire";
     }
-
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", afficherBandeauDesOuverture);
+    } else {
+        afficherBandeauDesOuverture();
+    }
     window.LMDCAudioUI = {
         demarrer: demarrer,
         arreterEtMasquer: arreterEtMasquer,
