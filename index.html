@@ -1528,11 +1528,236 @@ afficherChoixFinal = function() {
                 if (agentSelectionne === "thierry") {
                     lancerPresentationAgent(CONFIG_THIERRY);
                 } else if (window.LMDCAudioUI && window.LMDCAudioUI.afficherMessageCourt) {
-                    const prenomMaj = prenom.charAt(0).toUpperCase() + prenom.slice(1);
+                   const prenomMaj = prenom.charAt(0).toUpperCase() + prenom.slice(1);
                     window.LMDCAudioUI.afficherMessageCourt("Hello " + prenomMaj + " ! La présentation de cet agent arrive bientôt. Clique sur Thierry en haut à gauche !", 4000);
                 }
             }
         });
+
+        // --- ACCESSIBILITÉ AVEUGLES, CLAVIER & LECTEURS D'ÉCRAN (APPLE / ANDROID / WINDOWS) ---
+        (function() {
+            function donnerFocus(el) {
+                if (!el) return;
+                try { el.focus({ preventScroll: true }); } catch (err) { try { el.focus(); } catch (e2) {} }
+            }
+
+            const styleA11y = document.createElement('style');
+            styleA11y.textContent = [
+                '.lmdc-sr-only { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important; }',
+                '.maison-animee:focus-visible, #fermer-capture:focus-visible { outline: 3px solid #FFFFFF !important; outline-offset: 3px !important; border-radius: 8px; }'
+            ].join('\n');
+            document.head.appendChild(styleA11y);
+
+            const zoneAnnonce = document.createElement('div');
+            zoneAnnonce.id = 'lmdc-annonce-lecteur-ecran';
+            zoneAnnonce.className = 'lmdc-sr-only';
+            zoneAnnonce.setAttribute('aria-live', 'polite');
+            zoneAnnonce.setAttribute('aria-atomic', 'true');
+            document.body.appendChild(zoneAnnonce);
+
+            function annoncerAuxAveugles(texte) {
+                zoneAnnonce.textContent = '';
+                setTimeout(function() { zoneAnnonce.textContent = texte; }, 40);
+            }
+
+            ['video-fond', 'image-fond-finale', 'curseur-neo'].forEach(function(id) {
+                const el = document.getElementById(id);
+                if (el) el.setAttribute('aria-hidden', 'true');
+            });
+
+            if (selecteurLangue) {
+                selecteurLangue.setAttribute('aria-label', 'Choisir votre langue parmi 65 langues pour lancer la visite vocale');
+            }
+
+            const etiquettesVocales = {
+                'video-maison-privee': 'Maison Vie Privée — Ouvrir le formulaire et découvrir les coulisses',
+                'maison-privee': 'Maison Vie Privée — Ouvrir le formulaire et découvrir les coulisses',
+                'video-maison-publique': 'Maison Vie Publique — Ouvrir le formulaire et découvrir les coulisses',
+                'maison-publique': 'Maison Vie Publique — Ouvrir le formulaire et découvrir les coulisses',
+                'video-maison-pro': 'Maison Vie Professionnelle — Ouvrir le formulaire et découvrir les coulisses',
+                'maison-pro': 'Maison Vie Professionnelle — Ouvrir le formulaire et découvrir les coulisses',
+                'video-thierry': 'Thierry, comptable personnel Vie Privée — Écouter sa présentation et tester la semaine gratuite',
+                'agent-thierry': 'Thierry, comptable personnel Vie Privée — Écouter sa présentation et tester la semaine gratuite',
+                'video-nadia': 'Nadia, assistante sociale Vie Publique — Présentation bientôt disponible',
+                'agent-nadia': 'Nadia, assistante sociale Vie Publique — Présentation bientôt disponible',
+                'video-bluepop': 'Blue Pop, secrétaire personnelle Vie Privée — Présentation bientôt disponible',
+                'agent-bluepop': 'Blue Pop, secrétaire personnelle Vie Privée — Présentation bientôt disponible',
+                'video-frtravail': 'Monsieur France Travail, accompagnement emploi — Présentation bientôt disponible',
+                'agent-frtravail': 'Monsieur France Travail, accompagnement emploi — Présentation bientôt disponible',
+                'video-caf': 'Monsieur CAF, allocations familiales — Présentation bientôt disponible',
+                'agent-caf': 'Monsieur CAF, allocations familiales — Présentation bientôt disponible',
+                'video-docsecuvital': 'Docteur Carte Vitale, Sécurité Sociale — Présentation bientôt disponible',
+                'agent-docsecuvital': 'Docteur Carte Vitale, Sécurité Sociale — Présentation bientôt disponible',
+                'video-justine': 'Justine, juriste Vie Privée — Présentation bientôt disponible',
+                'agent-justine': 'Justine, juriste Vie Privée — Présentation bientôt disponible',
+                'video-sosimmo': 'Madame Immo Social, logement social — Présentation bientôt disponible',
+                'agent-sosimmo': 'Madame Immo Social, logement social — Présentation bientôt disponible'
+            };
+
+            let dernierDeclencheurFocus = null;
+            let ouvertureParClavier = false;
+            let sceneAnnoncee = false;
+
+            function rendreFocusOrigine() {
+                setTimeout(function() {
+                    if (dernierDeclencheurFocus && dernierDeclencheurFocus.classList.contains('maison-visible')) {
+                        donnerFocus(dernierDeclencheurFocus);
+                        return;
+                    }
+                    if (dernierDeclencheurFocus && dernierDeclencheurFocus.id && dernierDeclencheurFocus.id.indexOf('video-') === 0) {
+                        const idCible = dernierDeclencheurFocus.id.indexOf('video-maison-') === 0
+                            ? dernierDeclencheurFocus.id.replace('video-', '')
+                            : dernierDeclencheurFocus.id.replace('video-', 'agent-');
+                        const imageFixe = document.getElementById(idCible);
+                        if (imageFixe && imageFixe.classList.contains('maison-visible')) {
+                            donnerFocus(imageFixe);
+                            return;
+                        }
+                    }
+                    const premierVisible = document.querySelector('.maison-animee.maison-visible');
+                    if (premierVisible) donnerFocus(premierVisible);
+                }, 40);
+            }
+
+            function actualiserAccesElement(el) {
+                const estVisible = el.classList.contains('maison-visible');
+                el.setAttribute('aria-hidden', estVisible ? 'false' : 'true');
+                el.setAttribute('tabindex', estVisible ? '0' : '-1');
+                if (estVisible && !sceneAnnoncee && (el.id === 'agent-thierry' || el.id === 'maison-privee')) {
+                    sceneAnnoncee = true;
+                    annoncerAuxAveugles('Les trois maisons et les huit agents sont affichés. Utilisez la touche Tabulation ou balayez l’écran pour choisir une maison ou Thierry, comptable personnel.');
+                }
+            }
+
+            Object.keys(etiquettesVocales).forEach(function(id) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const label = etiquettesVocales[id];
+                el.setAttribute('role', 'button');
+                el.setAttribute('aria-label', label);
+                if (el.tagName === 'IMG') el.setAttribute('alt', label);
+                actualiserAccesElement(el);
+
+                el.addEventListener('click', function() {
+                    dernierDeclencheurFocus = el;
+                });
+                el.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        ouvertureParClavier = true;
+                        dernierDeclencheurFocus = el;
+                        el.click();
+                    }
+                });
+                new MutationObserver(function() {
+                    actualiserAccesElement(el);
+                }).observe(el, { attributes: true, attributeFilter: ['class'] });
+            });
+
+            if (fenetreCapture) {
+                fenetreCapture.setAttribute('role', 'dialog');
+                fenetreCapture.setAttribute('aria-modal', 'true');
+                fenetreCapture.setAttribute('aria-labelledby', 'optin-titre');
+                fenetreCapture.setAttribute('tabindex', '-1');
+                new MutationObserver(function() {
+                    if (fenetreCapture.classList.contains('optin-visible')) {
+                        setTimeout(function() {
+                            if (ouvertureParClavier && champPrenom) donnerFocus(champPrenom);
+                            else donnerFocus(fenetreCapture);
+                            ouvertureParClavier = false;
+                        }, 60);
+                    }
+                }).observe(fenetreCapture, { attributes: true, attributeFilter: ['class'] });
+            }
+
+            if (champPrenom) {
+                champPrenom.setAttribute('aria-label', 'Votre prénom (obligatoire)');
+                champPrenom.setAttribute('autocomplete', 'given-name');
+            }
+            if (champEmail) {
+                champEmail.setAttribute('aria-label', 'Votre adresse e-mail (obligatoire)');
+                champEmail.setAttribute('autocomplete', 'email');
+            }
+            if (fermerCapture) {
+                fermerCapture.setAttribute('role', 'button');
+                fermerCapture.setAttribute('tabindex', '0');
+                fermerCapture.setAttribute('aria-label', 'Fermer la fenêtre d’inscription');
+                fermerCapture.addEventListener('click', rendreFocusOrigine);
+                fermerCapture.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        fermerCapture.click();
+                    }
+                });
+            }
+
+            if (boutonValiderOptin) {
+                boutonValiderOptin.addEventListener('click', function() {
+                    const p = champPrenom ? champPrenom.value.trim() : '';
+                    const m = champEmail ? champEmail.value.trim() : '';
+                    if (p === '' || m === '') {
+                        if (champPrenom) champPrenom.setAttribute('aria-invalid', p === '' ? 'true' : 'false');
+                        if (champEmail) champEmail.setAttribute('aria-invalid', m === '' ? 'true' : 'false');
+                        annoncerAuxAveugles(p === '' ? 'Veuillez saisir votre prénom pour continuer.' : 'Veuillez saisir votre adresse e-mail pour continuer.');
+                        if (p === '' && champPrenom) donnerFocus(champPrenom);
+                        else if (m === '' && champEmail) donnerFocus(champEmail);
+                    } else {
+                        if (champPrenom) champPrenom.setAttribute('aria-invalid', 'false');
+                        if (champEmail) champEmail.setAttribute('aria-invalid', 'false');
+                    }
+                });
+            }
+
+            if (ecranCoulisses && boutonFermerCoulisses) {
+                ecranCoulisses.setAttribute('role', 'dialog');
+                ecranCoulisses.setAttribute('aria-label', 'Film des coulisses de La Matrice des Créateurs');
+                boutonFermerCoulisses.addEventListener('click', rendreFocusOrigine);
+                new MutationObserver(function() {
+                    if (ecranCoulisses.classList.contains('actif')) {
+                        setTimeout(function() { donnerFocus(boutonFermerCoulisses); }, 80);
+                    }
+                }).observe(ecranCoulisses, { attributes: true, attributeFilter: ['class'] });
+            }
+
+            const btnFermerAgent = document.getElementById('fermer-ecran-agent');
+            const btnNonAgent = document.getElementById('btn-essai-non');
+            if (btnFermerAgent) btnFermerAgent.addEventListener('click', rendreFocusOrigine);
+            if (btnNonAgent) btnNonAgent.addEventListener('click', rendreFocusOrigine);
+
+            if (ecranAgent && btnFermerAgent) {
+                ecranAgent.setAttribute('role', 'dialog');
+                ecranAgent.setAttribute('aria-label', 'Présentation de votre agent');
+                new MutationObserver(function() {
+                    if (ecranAgent.classList.contains('actif')) {
+                        setTimeout(function() { donnerFocus(btnFermerAgent); }, 80);
+                    }
+                }).observe(ecranAgent, { attributes: true, attributeFilter: ['class'] });
+            }
+
+            if (blocChoixEssai) {
+                new MutationObserver(function() {
+                    if (blocChoixEssai.classList.contains('actif')) {
+                        const btnOui = document.getElementById('btn-essai-oui');
+                        annoncerAuxAveugles((questionChoixEssai ? questionChoixEssai.textContent : '') + ' Bouton Oui ou Bouton Non.');
+                        if (btnOui) setTimeout(function() { donnerFocus(btnOui); }, 80);
+                    }
+                }).observe(blocChoixEssai, { attributes: true, attributeFilter: ['class'] });
+            }
+
+            document.addEventListener('keydown', function(e) {
+                if (e.key !== 'Escape') return;
+                if (ecranAgent && ecranAgent.classList.contains('actif')) {
+                    fermerPresentationAgent();
+                    rendreFocusOrigine();
+                } else if (ecranCoulisses && (ecranCoulisses.classList.contains('actif') || ecranCoulisses.style.display === 'block')) {
+                    fermerFilmCoulisses();
+                    rendreFocusOrigine();
+                } else if (fenetreCapture && fenetreCapture.classList.contains('optin-visible')) {
+                    fenetreCapture.classList.remove('optin-visible');
+                    rendreFocusOrigine();
+                }
+            });
+        })();
     </script>
 </body>
 </html>
