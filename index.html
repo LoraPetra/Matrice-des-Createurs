@@ -704,22 +704,39 @@
         });
         selecteurLangue.addEventListener('change', function() {
             if (this.value !== "") {
-                texteSecondaire.innerText = dictionnaireNeo[this.value];
+                const codeLangue = this.value;
+                const phraseIntroNeo = dictionnaireNeo[codeLangue] || dictionnaireNeo["fr"];
                 textePrincipal.style.display = "none";
-                texteSecondaire.style.animation = "none";
-                texteSecondaire.style.opacity = "1";
+                texteSecondaire.style.display = "none";
                 video.play();
-                
-                let audioNeo = new Audio('NEOvoix1.mp3');
-                audioNeo.volume = 0.5;
-                audioNeo.playbackRate = 1.10;
-                audioNeo.play();
-               
-                // APPARITION DES MAISONS UNE PAR UNE À 11 SECONDES
+
                 const videoMaisonPrivee = document.getElementById('video-maison-privee');
                 const videoMaisonPublique = document.getElementById('video-maison-publique');
                 const videoMaisonPro = document.getElementById('video-maison-pro');
-                audioNeo.onended = function() {
+                let suiteNeoLancee = false;
+                let lancerSuiteNeo = null;
+
+                if (window.LMDCAudioUI) {
+                    window.LMDCAudioUI.demarrer({
+                        sources: ['NEOvoix1.mp3'],
+                        phrases: [phraseIntroNeo],
+                        volume: 0.5,
+                        vitesseBase: 1.10,
+                        langue: codeLangue,
+                        onEnded: function() { if (lancerSuiteNeo) lancerSuiteNeo(); },
+                        onStop: function() { if (lancerSuiteNeo) lancerSuiteNeo(); }
+                    });
+                } else {
+                    let audioNeo = new Audio('NEOvoix1.mp3');
+                    audioNeo.volume = 0.5;
+                    audioNeo.playbackRate = 1.10;
+                    audioNeo.onended = function() { if (lancerSuiteNeo) lancerSuiteNeo(); };
+                    audioNeo.play().catch(function() { if (lancerSuiteNeo) lancerSuiteNeo(); });
+                }
+
+                lancerSuiteNeo = function() {
+                    if (suiteNeoLancee) return;
+                    suiteNeoLancee = true;
                     selecteurLangue.parentElement.style.display = "none";
                     texteSecondaire.style.display = "none";
                     // 1. La vidéo 1 démarre en haut à droite
@@ -1042,9 +1059,19 @@
 
 // --- PRÉSENTATION PLEIN ÉCRAN DE THIERRY (PLEIN ÉCRAN + 2 LIGNES + DOUBLE TAMPON SANS FLASH) ---
         const styleAgentLMDC = document.createElement('style');
-        styleAgentLMDC.textContent = `
-            ... (toutes les lignes #ecran-agent au milieu) ...
-        `;
+        styleAgentLMDC.textContent = [
+            'body #lmdc-scene-centrale .background-video { z-index: 0 !important; }',
+            'body #ecran-agent { display: none !important; }',
+            'body #ecran-agent.actif, body #ecran-coulisses.actif { display: block !important; }',
+            'body #ecran-agent .media-agent-lmdc, body #ecran-coulisses .media-coulisses { left: 0 !important; right: 0 !important; transform: none !important; width: 100% !important; height: 100% !important; object-fit: contain !important; object-position: center center !important; background-color: #000000 !important; }',
+            'body #ecran-agent #bloc-choix-essai { display: none !important; background-color: rgba(0, 0, 0, 0.94) !important; border: 2px solid #00FF41 !important; box-shadow: 0 0 22px rgba(0, 255, 65, 0.6) !important; padding: 12px 20px !important; border-radius: 10px !important; text-align: center !important; box-sizing: border-box !important; }',
+            'body #ecran-agent #bloc-choix-essai.actif { display: block !important; }',
+            'body #ecran-agent .question-choix-essai { color: #00FF41 !important; font-size: 1.08rem !important; line-height: 1.35 !important; margin: 0 0 10px 0 !important; text-shadow: 0 0 6px #00FF41 !important; }',
+            'body #ecran-agent .boutons-choix-essai { display: flex !important; gap: 20px !important; justify-content: center !important; flex-wrap: wrap !important; }',
+            'body #ecran-agent .btn-essai-oui { background-color: #00FF41 !important; color: #000000 !important; border: 2px solid #00FF41 !important; box-shadow: 0 0 16px #00FF41 !important; min-width: 110px !important; min-height: 42px !important; padding: 7px 28px !important; font-family: inherit !important; font-size: 1.1rem !important; font-weight: bold !important; border-radius: 8px !important; cursor: pointer !important; }',
+            'body #ecran-agent .btn-essai-non { background-color: #FF2A2A !important; color: #FFFFFF !important; border: 2px solid #FF2A2A !important; box-shadow: 0 0 16px #FF2A2A !important; min-width: 110px !important; min-height: 42px !important; padding: 7px 28px !important; font-family: inherit !important; font-size: 1.1rem !important; font-weight: bold !important; border-radius: 8px !important; cursor: pointer !important; }',
+            '@media (max-width: 768px) { body #ecran-agent .question-choix-essai { font-size: 0.95rem !important; } body #ecran-agent .btn-essai-oui, body #ecran-agent .btn-essai-non { min-width: 90px !important; padding: 6px 18px !important; font-size: 1rem !important; } }'
+        ].join('\n');
         document.head.appendChild(styleAgentLMDC);
 
         const CONFIG_THIERRY = {
@@ -1267,10 +1294,18 @@
                         if (relaisVideoEnPause) vidActif.pause();
                         surveillerFinVideo(agent, jeton);
                         prechargerTampon(vidSuivant, fichierVideoPourIndex(agent, indexVideoAgent + 1), jeton);
-                    }, 160);
+                   }, 160);
                 });
             }).catch(function() {
+                if (jeton !== jetonRelaisVideo) return;
                 basculeVideoEnCours = false;
+                indexVideoAgent++;
+                prechargerTampon(vidSuivant, "Thirryparle1.mp4", jeton);
+                if (vidActif.paused && lecteurVoixAgent && !lecteurVoixAgent.paused) {
+                    try { vidActif.currentTime = 0; } catch (e) {}
+                    vidActif.play().catch(function() {});
+                }
+                surveillerFinVideo(agent, jeton);
             });
         }
 afficherChoixFinal = function() {
