@@ -269,16 +269,40 @@ body .interface #fenetre-capture input[type="email"] {
     box-sizing: border-box !important;
 }
 
+/* --- 5. ÉCRANS DE FILMS UNIVERSELS (COULISSES, THIERRY & FUTURE API LMDC) --- */
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+[role="button"]:focus-visible {
+    outline: 3px solid #FFFFFF !important;
+    outline-offset: 3px !important;
+}
+#lmdc-zone-soustitres[dir="rtl"] {
+    direction: rtl;
+    unicode-bidi: plaintext;
+}
 body #ecran-coulisses,
 body #ecran-agent,
 body .lmdc-ecran-film {
     display: none !important;
+    position: fixed !important;
+    top: var(--espace-haut-actif) !important;
+    bottom: var(--espace-bas-actif) !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    background-color: var(--lmdc-noir) !important;
+    z-index: 10000 !important;
+    overflow: hidden !important;
+    transition: bottom 0.2s ease;
 }
 body #ecran-coulisses.actif,
 body #ecran-agent.actif,
 body .lmdc-ecran-film.actif {
     display: block !important;
 }
+
 /* CADRAGE INTÉGRAL SANS COUPURE (CHAPEAU, BUSTE ET ÉQUIPE ENTIERS) */
 body #ecran-coulisses .media-coulisses,
 body #ecran-agent .media-agent-lmdc,
